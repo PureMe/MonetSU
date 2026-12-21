@@ -7,7 +7,6 @@ plugins {
     id('org.jetbrains.kotlin.android')
     id('org.jetbrains.kotlin.plugin.compose')
     id('dev.rikka.tools.refine')
-    id('dev.rikka.tools.autoresconfig')
     id('dev.rikka.tools.materialthemebuilder')
 }
 
@@ -60,13 +59,6 @@ android {
     lint {
         checkReleaseBuilds false
     }
-}
-
-autoResConfig {
-    generatedClassFullName = "com.monetcarlos.monetsu.manager.MonetSULocales"
-    generateRes = false
-    generatedArrayFirstItem = "SYSTEM"
-    generateLocaleConfig = true
 }
 
 materialThemeBuilder {

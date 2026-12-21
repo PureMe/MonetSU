@@ -13,6 +13,7 @@ import androidx.lifecycle.Observer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import com.monetcarlos.monetsu.manager.AppLanguage
 import com.monetcarlos.monetsu.manager.R
 import com.monetcarlos.monetsu.manager.MonetSUSettings
 import rikka.core.ktx.unsafeLazy
@@ -20,6 +21,8 @@ import java.net.ConnectException
 
 @TargetApi(Build.VERSION_CODES.R)
 class AdbPairingService : Service() {
+    private fun localizedString(id: Int) = AppLanguage.localizedContext(this).getString(id)
+
 
     companion object {
 
@@ -71,7 +74,7 @@ class AdbPairingService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(
                 notificationChannel,
-                getString(R.string.notification_channel_adb_pairing),
+                localizedString(R.string.notification_channel_adb_pairing),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 setSound(null, null)
@@ -179,25 +182,25 @@ class AdbPairingService : Service() {
         if (success) {
             Log.i(tag, "Pair succeed")
 
-            title = getString(R.string.notification_adb_pairing_succeed_title)
-            text = getString(R.string.notification_adb_pairing_succeed_text)
+            title = localizedString(R.string.notification_adb_pairing_succeed_title)
+            text = localizedString(R.string.notification_adb_pairing_succeed_text)
 
             stopSearch()
         } else {
-            title = getString(R.string.notification_adb_pairing_failed_title)
+            title = localizedString(R.string.notification_adb_pairing_failed_title)
 
             text = when (exception) {
                 is ConnectException -> {
-                    getString(R.string.cannot_connect_port)
+                    localizedString(R.string.cannot_connect_port)
                 }
                 is AdbInvalidPairingCodeException -> {
-                    getString(R.string.paring_code_is_wrong)
+                    localizedString(R.string.paring_code_is_wrong)
                 }
                 is AdbKeyException -> {
-                    getString(R.string.adb_error_key_store)
+                    localizedString(R.string.adb_error_key_store)
                 }
                 else -> {
-                    exception?.let { Log.getStackTraceString(it) }
+                    localizedString(R.string.ms_pair_failed_hint)
                 }
             }
 
@@ -238,7 +241,7 @@ class AdbPairingService : Service() {
 
         Notification.Action.Builder(
             null,
-            getString(R.string.notification_adb_pairing_stop_searching),
+            localizedString(R.string.notification_adb_pairing_stop_searching),
             pendingIntent
         )
             .build()
@@ -257,7 +260,7 @@ class AdbPairingService : Service() {
 
         Notification.Action.Builder(
             null,
-            getString(R.string.notification_adb_pairing_retry),
+            localizedString(R.string.notification_adb_pairing_retry),
             pendingIntent
         )
             .build()
@@ -265,7 +268,7 @@ class AdbPairingService : Service() {
 
     private val replyNotificationAction by unsafeLazy {
         val remoteInput = RemoteInput.Builder(remoteInputResultKey).run {
-            setLabel(getString(R.string.dialog_adb_pairing_paring_code))
+            setLabel(localizedString(R.string.dialog_adb_pairing_paring_code))
             build()
         }
 
@@ -281,7 +284,7 @@ class AdbPairingService : Service() {
 
         Notification.Action.Builder(
             null,
-            getString(R.string.notification_adb_pairing_input_paring_code),
+            localizedString(R.string.notification_adb_pairing_input_paring_code),
             pendingIntent
         )
             .addRemoteInput(remoteInput)
@@ -309,7 +312,7 @@ class AdbPairingService : Service() {
         Notification.Builder(this, notificationChannel)
             .setColor(getColor(R.color.notification))
             .setSmallIcon(R.drawable.ic_system_icon)
-            .setContentTitle(getString(R.string.notification_adb_pairing_searching_for_service_title))
+            .setContentTitle(localizedString(R.string.notification_adb_pairing_searching_for_service_title))
             .addAction(stopNotificationAction)
             .build()
     }
@@ -317,7 +320,7 @@ class AdbPairingService : Service() {
     private fun createInputNotification(port: Int): Notification {
         return Notification.Builder(this, notificationChannel)
             .setColor(getColor(R.color.notification))
-            .setContentTitle(getString(R.string.notification_adb_pairing_service_found_title))
+            .setContentTitle(localizedString(R.string.notification_adb_pairing_service_found_title))
             .setSmallIcon(R.drawable.ic_system_icon)
             .addAction(replyNotificationAction(port))
             .build()
@@ -326,7 +329,7 @@ class AdbPairingService : Service() {
     private val workingNotification by unsafeLazy {
         Notification.Builder(this, notificationChannel)
             .setColor(getColor(R.color.notification))
-            .setContentTitle(getString(R.string.notification_adb_pairing_working_title))
+            .setContentTitle(localizedString(R.string.notification_adb_pairing_working_title))
             .setSmallIcon(R.drawable.ic_system_icon)
             .build()
     }

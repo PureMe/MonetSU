@@ -10,6 +10,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -110,7 +111,7 @@ internal fun Line(
     val callback = rememberUpdatedState(choose)
     val read = remember { { selectedTab.value } }
     val write = remember { { i:Int -> if(i != selectedTab.value) callback.value(i) } }
-    val labels = listOf("首页","应用","设置")
+    val labels = listOf(R.string.ms_home, R.string.ms_apps, R.string.ms_settings).map { stringResource(it) }
     val icons = listOf("home","app_grid","gear")
     val normal = ink()
     val blue = if(isSystemInDarkTheme()) Color(0xFF0091FF) else Color(0xFF0088FF)
@@ -132,7 +133,7 @@ internal fun Line(
 @Composable internal fun Page(title:String, back:(()->Unit)?=null, content:@Composable ColumnScope.()->Unit) {
     Column(Modifier.fillMaxSize().background(canvasColor()).systemBarsPadding().verticalScroll(rememberScrollState())
         .padding(18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        if(back!=null) LiquidIconButton(rememberCanvasBackdrop { }, "返回", isSystemInDarkTheme(),back) { Glyph("back") }
+        if(back!=null) LiquidIconButton(rememberCanvasBackdrop { }, stringResource(R.string.ms_back), isSystemInDarkTheme(),back) { Glyph("back") }
         Label(title,32,weight=FontWeight.Bold)
         content()
     }

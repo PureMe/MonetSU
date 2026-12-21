@@ -1,12 +1,13 @@
 package com.monetcarlos.monetsu.manager
 
 import android.content.*
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -45,19 +47,40 @@ private data class Client(val name:String, val pkg:String, val uid:Int, val icon
 private val blue = Color(0xff007aff)
 private val orange = Color(0xffff9226)
 
-private enum class Appearance(val label: String, val nightMode: Int) {
-    LIGHT("浅色", AppCompatDelegate.MODE_NIGHT_NO),
-    DARK("深色", AppCompatDelegate.MODE_NIGHT_YES),
-    SYSTEM("跟随系统", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+private enum class Appearance(@StringRes val label: Int, val nightMode: Int) {
+    LIGHT(R.string.ms_light, AppCompatDelegate.MODE_NIGHT_NO),
+    DARK(R.string.ms_dark, AppCompatDelegate.MODE_NIGHT_YES),
+    SYSTEM(R.string.ms_follow_system, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
 }
 
-class MainActivity : ComponentActivity() {
+private enum class Sheet(@StringRes val title: Int) {
+    APPEARANCE(R.string.ms_appearance),
+    LANGUAGE(R.string.ms_language),
+    STOP(R.string.ms_stop_service),
+    COMPUTER(R.string.ms_computer_start),
+    ROOT(R.string.ms_root_start),
+    WIRELESS(R.string.ms_wireless_start),
+    ABOUT(R.string.ms_about),
+    LICENSES(R.string.ms_licenses)
+}
+
+private data class RunningService(val uid: Int, val apiVersion: Int) {
+    val launchMode: String
+        get() = when (uid) {
+            0 -> "Root"
+            2000 -> "ADB"
+            else -> "UID $uid"
+        }
+}
+
+class MainActivity : LocalizedActivity() {
     private var tab by mutableIntStateOf(0)
     private var appearance by mutableStateOf(Appearance.SYSTEM)
-    private var sheet by mutableStateOf("")
-    private var status by mutableStateOf("")
+    private var sheet by mutableStateOf<Sheet?>(null)
+    private var licenseName by mutableStateOf<String?>(null)
+    private var service by mutableStateOf<RunningService?>(null)
     private var clients by mutableStateOf<List<Client>>(emptyList())
-    private var error by mutableStateOf("")
+    private var loadFailed by mutableStateOf(false)
     private var query by mutableStateOf("")
     private var refreshJob:Job? = null
     private val connected = MonetSU.OnBinderReceivedListener { reload() }
@@ -75,20 +98,20 @@ class MainActivity : ComponentActivity() {
         } catch (_: ActivityNotFoundException) {
             getSystemService(ClipboardManager::class.java)
                 .setPrimaryClip(ClipData.newPlainText(label, uri.toString()))
-            toast("未找到浏览器，已复制链接")
+            toast(getString(R.string.ms_copied_link))
         }
     }
 
     private fun openSuperMonet() {
         val launch = packageManager.getLaunchIntentForPackage(superMonet)
         if (launch == null) {
-            openWebLink(releases, "Gitee 发行页")
+            openWebLink(releases, getString(R.string.ms_gitee_releases))
             return
         }
         try {
             startActivity(launch)
         } catch (_: ActivityNotFoundException) {
-            toast("超级莫奈暂时无法打开")
+            toast(getString(R.string.ms_super_open_failed))
         }
     }
 
@@ -96,11 +119,12 @@ class MainActivity : ComponentActivity() {
     private fun reload() {
         refreshJob?.cancel()
         refreshJob = lifecycleScope.launch {
-            error = ""
-            if (!MonetSU.pingBinder()) { status=""; clients=emptyList(); return@launch }
+            loadFailed = false
+            if (!MonetSU.pingBinder()) { service = null; clients = emptyList(); return@launch }
             try {
-                val root = MonetSU.getUid()==0
-                status = (if(root) "Root" else "ADB") + "  ·  API " + MonetSU.getVersion()
+                val current = RunningService(MonetSU.getUid(), MonetSU.getVersion())
+                service = current
+                val root = current.uid == 0
                 MonetSUSettings.setLastLaunchMode(if(root) MonetSUSettings.LaunchMethod.ROOT else MonetSUSettings.LaunchMethod.ADB)
                 clients = withContext(Dispatchers.IO) {
                     AuthorizationManager.getPackages().mapNotNull { pi ->
@@ -110,7 +134,7 @@ class MainActivity : ComponentActivity() {
                     }.sortedBy { it.name.lowercase() }
                 }
             } catch(e:CancellationException) { throw e }
-            catch(e:Exception) { clients=emptyList(); error="暂时无法读取应用，点此重试" }
+            catch(e:Exception) { clients = emptyList(); loadFailed = true }
         }
     }
 
@@ -120,7 +144,7 @@ class MainActivity : ComponentActivity() {
         tab = state?.getInt("tab") ?: 0
         appearance = Appearance.entries.first { it.nightMode == MonetSUSettings.getNightMode() }
         onBackPressedDispatcher.addCallback(this) {
-            if(sheet.isNotEmpty()) sheet="" else if(tab!=0) tab=0 else finish()
+            if(sheet != null) dismissSheet() else if(tab!=0) tab=0 else finish()
         }
         setContentView(ComposeView(this).apply { setContent {
             CompositionLocalProvider(LocalGlassHdr provides hdr) { Screen() }
@@ -150,8 +174,8 @@ class MainActivity : ComponentActivity() {
                         item {
                             Row(Modifier.fillMaxWidth().padding(start=4.dp,bottom=3.dp),
                                 verticalAlignment=Alignment.CenterVertically) {
-                                Label(listOf("MonetSU","应用授权","设置")[page],34,weight=FontWeight.Bold,modifier=Modifier.weight(1f))
-                                if(page==1) LiquidIconButton(rememberCanvasBackdrop { drawRect(scene) },"刷新",
+                                Label(stringResource(listOf(R.string.app_name, R.string.ms_authorization, R.string.ms_settings)[page]),34,weight=FontWeight.Bold,modifier=Modifier.weight(1f))
+                                if(page==1) LiquidIconButton(rememberCanvasBackdrop { drawRect(scene) },stringResource(R.string.ms_refresh),
                                     isSystemInDarkTheme(),::reload) { Glyph("refresh") }
                             }
                         }
@@ -168,11 +192,11 @@ class MainActivity : ComponentActivity() {
             Dock(tab,{tab=it},back,Modifier.align(Alignment.BottomCenter).padding(bottom=12.dp)
                 .widthIn(max=344.dp).fillMaxWidth(.84f))
         }
-        if(sheet.isNotEmpty()) Detail()
+        sheet?.let { Detail(it) }
     }
 
     @Composable private fun Home() {
-        val live=status.isNotEmpty()
+        val activeService = service
         Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Block {
                 Row(
@@ -181,41 +205,47 @@ class MainActivity : ComponentActivity() {
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Label(if(live) "服务运行中" else "服务未启动",21,weight=FontWeight.SemiBold)
-                        Label(if(live) status else "选择下方任一方式启动",14,muted())
+                        Label(stringResource(if (activeService != null) R.string.ms_running else R.string.ms_stopped), 21, weight = FontWeight.SemiBold)
+                        if (activeService == null) {
+                            Label(stringResource(R.string.ms_choose_start), 14, muted())
+                        } else {
+                            Label(stringResource(R.string.ms_service_mode, activeService.launchMode), 14, muted())
+                            Label(stringResource(R.string.ms_android_version, Build.VERSION.RELEASE, Build.VERSION.SDK_INT), 14, muted())
+                            Label(stringResource(R.string.ms_compat_api, activeService.apiVersion), 14, muted())
+                        }
                     }
-                    if(live) Action("停止") { sheet="停止服务" }
+                    if (activeService != null) Action(stringResource(R.string.ms_stop)) { sheet = Sheet.STOP }
                 }
                 Rule()
-                Line("应用授权",if(live) "已授权 ${clients.count {it.granted}} 个应用" else "启动后管理应用权限") { tab=1 }
+                Line(stringResource(R.string.ms_authorization),if (activeService != null) stringResource(R.string.ms_authorized_count, clients.count { it.granted }) else stringResource(R.string.ms_manage_after_start)) { tab=1 }
             }
             Block {
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-                    Label("无线调试", 19, weight = FontWeight.SemiBold)
-                    Label("首次使用请先配对。重启手机后，重新打开无线调试即可再次启动。",15,muted())
+                    Label(stringResource(R.string.ms_wireless_debugging), 19, weight = FontWeight.SemiBold)
+                    Label(stringResource(R.string.ms_wireless_hint),15,muted())
                     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Action("配对",Modifier.weight(1f)) { startActivity(Intent(this@MainActivity,AdbPairingTutorialActivity::class.java)) }
-                        Action(if(live) "重新启动" else "启动",Modifier.weight(1f),true) { sheet="无线启动" }
+                        Action(stringResource(R.string.ms_pair),Modifier.weight(1f)) { startActivity(Intent(this@MainActivity,AdbPairingTutorialActivity::class.java)) }
+                        Action(stringResource(if (activeService != null) R.string.ms_restart else R.string.ms_start),Modifier.weight(1f),true) { sheet = Sheet.WIRELESS }
                     }
                 }
             }
             Block {
-                Line("电脑启动","复制 ADB 启动命令") { sheet="电脑启动" }
+                Line(stringResource(R.string.ms_computer_start),stringResource(R.string.ms_computer_subtitle)) { sheet = Sheet.COMPUTER }
                 Rule()
-                Line("Root 启动","适用于已获取 Root 权限的设备") { sheet="Root 启动" }
+                Line(stringResource(R.string.ms_root_start),stringResource(R.string.ms_root_subtitle)) { sheet = Sheet.ROOT }
                 Rule()
-                Line("终端工具","导出 rish 和运行文件") { startActivity(Intent(this@MainActivity,ShellTutorialActivity::class.java)) }
+                Line(stringResource(R.string.ms_terminal),stringResource(R.string.ms_terminal_subtitle)) { startActivity(Intent(this@MainActivity,ShellTutorialActivity::class.java)) }
                 Rule()
-                Line("超级工具",if(hasSuperMonet) "打开超级莫奈" else "前往 Gitee 下载超级莫奈", click = ::openSuperMonet)
+                Line(stringResource(R.string.ms_super_tools),if(hasSuperMonet) stringResource(R.string.ms_open_super) else stringResource(R.string.ms_download_super), click = ::openSuperMonet)
             }
         }
     }
 
     private fun LazyListScope.apps() {
-        if(status.isBlank()) {
+        if (service == null) {
             item {
                 Block {
-                    Line("服务未启动", "返回首页选择启动方式", leading = { Tile("flash", orange) }) {
+                    Line(stringResource(R.string.ms_stopped), stringResource(R.string.ms_return_choose_start), leading = { Tile("flash", orange) }) {
                         tab = 0
                     }
                 }
@@ -228,14 +258,14 @@ class MainActivity : ComponentActivity() {
                 Glyph("search",muted(),20)
                 BasicTextField(query,{query=it}, Modifier.weight(1f),singleLine=true,
                     textStyle=TextStyle(color=ink(),fontSize=16.sp),cursorBrush=SolidColor(accent()),
-                    decorationBox={ inner -> if(query.isEmpty()) Label("搜索应用或包名",16,muted()); inner() })
+                    decorationBox={ inner -> if(query.isEmpty()) Label(stringResource(R.string.ms_search_apps),16,muted()); inner() })
                 if(query.isNotEmpty()) Box(Modifier.clickable { query="" }) { Glyph("close",muted(),18) }
             }
         }
         val list = clients.filter { it.name.contains(query,true)||it.pkg.contains(query,true) }
-        item { Label(error.ifEmpty { "已授权 ${clients.count{it.granted}} 个，共 ${clients.size} 个应用" },14,muted(),
+        item { Label(if (loadFailed) stringResource(R.string.ms_load_failed) else stringResource(R.string.ms_authorization_summary, clients.count { it.granted }, clients.size),14,muted(),
             modifier=Modifier.clickable { reload() }.padding(start=6.dp)) }
-        if(list.isEmpty() && error.isEmpty()) item { Label(if(query.isBlank())"尚未发现兼容应用" else "未找到匹配应用",16,muted(),modifier=Modifier.padding(8.dp)) }
+        if(list.isEmpty() && !loadFailed) item { Label(stringResource(if (query.isBlank()) R.string.ms_clients_empty else R.string.ms_search_empty),16,muted(),modifier=Modifier.padding(8.dp)) }
         items(list,key={"${it.uid}/${it.pkg}"}) { c ->
             Row(Modifier.fillMaxWidth().background(paper(),cardShape).padding(16.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -243,7 +273,7 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.weight(1f)) {
                     Label(c.name,17,weight=FontWeight.Medium,lines=1)
                     Label(c.pkg,12,muted(),lines=2)
-                    if(c.uid/100000!=0) Label("用户 ${c.uid/100000}",12,accent())
+                    if(c.uid/100000!=0) Label(stringResource(R.string.ms_user_number, c.uid / 100000),12,accent())
                 }
                 Switch(c.granted,c.name) { enabled ->
                     lifecycleScope.launch {
@@ -251,7 +281,7 @@ class MainActivity : ComponentActivity() {
                             withContext(Dispatchers.IO) {
                                 AuthorizationManager.setGranted(c.uid,enabled)
                             }
-                        } catch(e:Exception) { toast("权限更新失败") }
+                        } catch(e:Exception) { toast(getString(R.string.ms_permission_update_failed)) }
                         reload()
                     }
                 }
@@ -263,125 +293,158 @@ class MainActivity : ComponentActivity() {
         var auto by remember { mutableStateOf(packageManager.isComponentEnabled(boot,false)) }
         Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Block {
-                Line("外观", appearance.label) { sheet = "外观" }
+                Line(stringResource(R.string.ms_appearance), stringResource(appearance.label)) { sheet = Sheet.APPEARANCE }
+                Rule()
+                val language = AppLanguage.current(this@MainActivity)
+                Line(stringResource(R.string.ms_language), language.displayName(stringResource(R.string.ms_follow_system))) {
+                    sheet = Sheet.LANGUAGE
+                }
             }
             Block {
                 Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Label("开机自动启动",17,weight=FontWeight.Medium)
-                        Label("尝试 Root 或打开无线调试，受系统限制",13,muted())
+                        Label(stringResource(R.string.ms_autostart),17,weight=FontWeight.Medium)
+                        Label(stringResource(R.string.ms_autostart_hint),13,muted())
                     }
-                    Switch(auto,"开机自动启动") { packageManager.setComponentEnabled(boot,it); auto=packageManager.isComponentEnabled(boot,false) }
+                    Switch(auto,stringResource(R.string.ms_autostart)) { packageManager.setComponentEnabled(boot,it); auto=packageManager.isComponentEnabled(boot,false) }
                 }
                 Rule()
-                Line("开发者选项","管理无线调试和 USB 调试") { developerOptions() }
+                Line(stringResource(R.string.ms_developer_options),stringResource(R.string.ms_developer_hint)) { developerOptions() }
             }
             Block {
-                Line("关于 MonetSU",BuildConfig.VERSION_NAME) { sheet="关于 MonetSU" }
+                Line(stringResource(R.string.ms_about),BuildConfig.VERSION_NAME) { sheet = Sheet.ABOUT }
                 Rule()
-                Line("开源许可") { sheet="开源许可" }
+                Line(stringResource(R.string.ms_licenses)) { sheet = Sheet.LICENSES }
             }
         }
     }
 
     @Composable
-    private fun AppearanceOptions() {
+    private fun <T> ChoiceOptions(
+        options: List<T>,
+        selected: T,
+        label: @Composable (T) -> String,
+        onSelect: (T) -> Unit
+    ) {
         Column(Modifier.fillMaxWidth().selectableGroup()) {
-            Appearance.entries.forEach { option ->
-                val isSelected = option == appearance
+            options.forEach { option ->
+                val isSelected = option == selected
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .selectable(isSelected, role = Role.RadioButton) {
-                            sheet = ""
-                            if (option != appearance) {
-                                appearance = option
-                                MonetSUSettings.setNightMode(this@MainActivity, option.nightMode)
-                            }
-                        }
+                        .selectable(isSelected, role = Role.RadioButton) { onSelect(option) }
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Label(option.label, modifier = Modifier.weight(1f))
+                    Label(label(option), modifier = Modifier.weight(1f))
                     if (isSelected) Glyph("check", accent(), 20)
                 }
             }
         }
     }
 
-    private fun developerOptions() {
-        try { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key","toggle_adb_wireless")) }
-        catch(e:ActivityNotFoundException) { toast("请先在系统设置中开启开发者选项") }
+    private fun dismissSheet() {
+        sheet = null
+        licenseName = null
     }
 
-    @Composable private fun Detail() {
-        Dialog({sheet=""}) {
+    private fun developerOptions() {
+        try { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key","toggle_adb_wireless")) }
+        catch(e:ActivityNotFoundException) { toast(getString(R.string.ms_enable_developer)) }
+    }
+
+    @Composable private fun Detail(current: Sheet) {
+        Dialog({dismissSheet()}) {
             Block {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(15.dp)) {
-                    Label(sheet,22,weight=FontWeight.Bold)
-                    when(sheet) {
-                        "外观" -> AppearanceOptions()
-                        "停止服务" -> {
-                            Label("已授权应用将暂时无法调用 MonetSU，已有的授权记录会保留。",15,muted())
-                            Action("停止",Modifier.fillMaxWidth(),danger=true) { sheet=""; runCatching { MonetSU.exit() }.onFailure { toast("停止失败") } }
-                        }
-                        "电脑启动" -> {
-                            Label("开启 USB 调试，连接电脑并接受调试授权。在电脑终端运行以下命令。",15,muted())
-                            Label(Starter.adbCommand,14,accent())
-                            Action("复制命令",Modifier.fillMaxWidth(),true) {
-                                getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("MonetSU",Starter.adbCommand))
-                                toast("已复制命令"); sheet=""
+                    Label(licenseName ?: stringResource(current.title), 22, weight = FontWeight.Bold)
+                    when(current) {
+                        Sheet.APPEARANCE -> ChoiceOptions(
+                            Appearance.entries, appearance,
+                            label = { stringResource(it.label) }
+                        ) { option ->
+                            dismissSheet()
+                            if (option != appearance) {
+                                appearance = option
+                                MonetSUSettings.setNightMode(this@MainActivity, option.nightMode)
                             }
                         }
-                        "Root 启动" -> {
-                            Label("将请求超级用户权限并启动 MonetSU 服务。",15,muted())
-                            Action("继续启动",Modifier.fillMaxWidth(),true) {
-                                sheet=""
+                        Sheet.LANGUAGE -> {
+                            val current = AppLanguage.current(this@MainActivity)
+                            ChoiceOptions(AppLanguage.entries, current, { it.displayName(stringResource(R.string.ms_follow_system)) }) { option ->
+                                dismissSheet()
+                                if (option != current) option.applyTo(this@MainActivity)
+                            }
+                        }
+                        Sheet.STOP -> {
+                            Label(stringResource(R.string.ms_stop_hint),15,muted())
+                            Action(stringResource(R.string.ms_stop),Modifier.fillMaxWidth(),danger=true) { dismissSheet(); runCatching { MonetSU.exit() }.onFailure { toast(getString(R.string.ms_stop_failed)) } }
+                        }
+                        Sheet.COMPUTER -> {
+                            Label(stringResource(R.string.ms_computer_details),15,muted())
+                            Label(Starter.adbCommand,14,accent())
+                            Action(stringResource(R.string.ms_copy_command),Modifier.fillMaxWidth(),true) {
+                                getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("MonetSU",Starter.adbCommand))
+                                toast(getString(R.string.ms_command_copied)); dismissSheet()
+                            }
+                        }
+                        Sheet.ROOT -> {
+                            Label(stringResource(R.string.ms_root_details),15,muted())
+                            Action(stringResource(R.string.ms_continue_start),Modifier.fillMaxWidth(),true) {
+                                dismissSheet()
                                 startActivity(Intent(this@MainActivity,StarterActivity::class.java).putExtra(StarterActivity.EXTRA_IS_ROOT,true))
                             }
                         }
-                        "无线启动" -> {
-                            Label("正在查找本机的无线调试服务。请确保已开启无线调试并完成配对。",15,muted())
-                            Action("开发者选项",Modifier.fillMaxWidth(),true) { developerOptions() }
+                        Sheet.WIRELESS -> {
+                            Label(stringResource(R.string.ms_wireless_discovery),15,muted())
+                            Action(stringResource(R.string.ms_developer_options),Modifier.fillMaxWidth(),true) { developerOptions() }
                             DisposableEffect(Unit) {
                                 val scan = AdbMdns(this@MainActivity,AdbMdns.TLS_CONNECT) { port ->
-                                    if(sheet=="无线启动" && port in 1..65535) {
-                                        sheet=""
+                                    if(sheet == Sheet.WIRELESS && port in 1..65535) {
+                                        dismissSheet()
                                         startActivity(Intent(this@MainActivity,StarterActivity::class.java)
                                             .putExtra(StarterActivity.EXTRA_IS_ROOT,false).putExtra(StarterActivity.EXTRA_HOST,"127.0.0.1")
                                             .putExtra(StarterActivity.EXTRA_PORT,port))
                                     }
                                 }
-                                runCatching { scan.start() }.onFailure { toast("无法搜索无线调试服务") }
+                                runCatching { scan.start() }.onFailure { toast(getString(R.string.ms_discovery_failed)) }
                                 onDispose { runCatching { scan.stop() } }
                             }
                         }
-                        "关于 MonetSU" -> {
+                        Sheet.ABOUT -> {
                             Image(
                                 painterResource(R.drawable.ic_launcher),
                                 contentDescription = null,
                                 modifier = Modifier.align(Alignment.CenterHorizontally).size(64.dp)
                             )
-                            Label("MonetSU  ${BuildConfig.VERSION_NAME}\nMonetCarlos",17,accent())
-                            Label("通过无线调试、电脑 ADB 或 Root 启动服务，按应用管理授权。请仅授权你信任的应用。",15,muted())
-                            Action("GitHub 仓库", Modifier.fillMaxWidth()) {
+                            Label("MonetSU  ${BuildConfig.VERSION_NAME}", 17)
+                            Action("MonetCarlos", Modifier.fillMaxWidth()) {
+                                openWebLink(android.net.Uri.parse("https://www.coolapk.com/u/9021855"), "MonetCarlos")
+                            }
+                            Label(stringResource(R.string.ms_about_details),15,muted())
+                            Action(stringResource(R.string.ms_github), Modifier.fillMaxWidth()) {
                                 openWebLink(
                                     android.net.Uri.parse("https://github.com/monetcarlos2026/MonetSU"),
-                                    "MonetSU GitHub 仓库"
+                                    getString(R.string.ms_github)
                                 )
                             }
                         }
-                        "开源许可" -> {
-                            Label("基于 RikkaApps / Shizuku 与 Shizuku-API 修改，界面使用超级莫奈与 Kyant 的 AndroidLiquidGlass 控件。",15,muted())
-                            listOf("NOTICE","Apache-2.0","API-MIT","AndroidLiquidGlass").forEach { id ->
-                                Action(id,Modifier.fillMaxWidth()) { sheet=id }
+                        Sheet.LICENSES -> {
+                            val document = licenseName
+                            if (document == null) {
+                                Label(stringResource(R.string.ms_license_intro), 15, muted())
+                                listOf("NOTICE", "Apache-2.0", "API-MIT", "AndroidLiquidGlass").forEach { id ->
+                                    Action(id, Modifier.fillMaxWidth()) { licenseName = id }
+                                }
+                            } else {
+                                Label(remember(document) {
+                                    assets.open("licenses/$document.txt").bufferedReader().use { it.readText() }
+                                }, 13)
                             }
                         }
-                        else -> Label(remember(sheet) { assets.open("licenses/$sheet.txt").bufferedReader().use { it.readText() } },13)
                     }
-                    Action("关闭",Modifier.fillMaxWidth()) { sheet="" }
+                    Action(stringResource(R.string.ms_close),Modifier.fillMaxWidth()) { dismissSheet() }
                 }
             }
         }

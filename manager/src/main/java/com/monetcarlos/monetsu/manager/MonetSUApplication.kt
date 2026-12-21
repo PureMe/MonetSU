@@ -7,7 +7,6 @@ import com.topjohnwu.superuser.Shell
 import com.monetcarlos.monetsu.manager.ktx.logd
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.core.util.BuildUtils.atLeast30
-import rikka.material.app.LocaleDelegate
 
 lateinit var application: MonetSUApplication
 
@@ -32,7 +31,6 @@ class MonetSUApplication : Application() {
         super.onCreate()
         application = this
         MonetSUSettings.initialize(this)
-        LocaleDelegate.defaultLocale = MonetSUSettings.getLocale()
         MonetSUSettings.applyNightMode(this)
     }
 

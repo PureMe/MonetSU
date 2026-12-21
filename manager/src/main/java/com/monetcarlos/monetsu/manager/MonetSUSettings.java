@@ -6,14 +6,12 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.os.Build;
-import android.text.TextUtils;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatDelegate;
 
 import java.lang.annotation.Retention;
-import java.util.Locale;
 
 import com.monetcarlos.monetsu.manager.utils.EmptySharedPreferencesImpl;
 
@@ -108,11 +106,4 @@ public class MonetSUSettings {
         context.getSystemService(UiModeManager.class).setApplicationNightMode(platformMode);
     }
 
-    public static Locale getLocale() {
-        String tag = getPreferences().getString(LANGUAGE, null);
-        if (TextUtils.isEmpty(tag) || "SYSTEM".equals(tag)) {
-            return Locale.getDefault();
-        }
-        return Locale.forLanguageTag(tag);
-    }
 }

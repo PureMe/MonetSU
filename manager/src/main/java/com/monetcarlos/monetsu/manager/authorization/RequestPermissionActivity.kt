@@ -3,23 +3,24 @@ package com.monetcarlos.monetsu.manager.authorization
 
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.monetcarlos.monetsu.MonetSU
 import com.monetcarlos.monetsu.MonetSUApiConstants.*
+import com.monetcarlos.monetsu.manager.R
 import com.monetcarlos.monetsu.manager.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class RequestPermissionActivity : ComponentActivity() {
+class RequestPermissionActivity : LocalizedActivity() {
     private var sent = false
     private fun decide(allow:Boolean, once:Boolean=true) {
         if (sent) return
@@ -53,12 +54,12 @@ class RequestPermissionActivity : ComponentActivity() {
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                             verticalArrangement=Arrangement.spacedBy(12.dp)) {
                             Label("MonetSU",15,accent(),FontWeight.SemiBold)
-                            Label("允许「$name」使用服务？",21,weight=FontWeight.Bold,lines=3)
+                            Label(stringResource(R.string.ms_allow_request, name),21,weight=FontWeight.Bold,lines=3)
                             Label(ai.packageName,13,muted())
-                            Label("此应用将能以 ${mode} 权限执行命令、读取数据和更改系统设置。请仅授权你信任的应用。",15)
-                            Action("始终允许",Modifier.fillMaxWidth(),true) { decide(true,false) }
-                            Action("仅本次允许",Modifier.fillMaxWidth()) { decide(true) }
-                            Action("拒绝",Modifier.fillMaxWidth()) { decide(false) }
+                            Label(stringResource(R.string.ms_allow_details, mode),15)
+                            Action(stringResource(R.string.ms_allow_always),Modifier.fillMaxWidth(),true) { decide(true,false) }
+                            Action(stringResource(R.string.ms_allow_once),Modifier.fillMaxWidth()) { decide(true) }
+                            Action(stringResource(R.string.ms_deny),Modifier.fillMaxWidth()) { decide(false) }
                         }
                     }
                 }
