@@ -9,6 +9,7 @@ import android.content.ContextHidden;
 import android.ddm.DdmHandleAppName;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.Process;
 import android.os.UserHandle;
 import android.os.UserHandleHidden;
 import android.util.Log;
@@ -16,9 +17,12 @@ import android.util.Pair;
 
 import androidx.annotation.Nullable;
 
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 
 import dev.rikka.tools.refine.Refine;
 
@@ -73,6 +77,7 @@ public class UserService {
             Field mPackageInfo = context.getClass().getDeclaredField("mPackageInfo");
             mPackageInfo.setAccessible(true);
             Object loadedApk = mPackageInfo.get(context);
+            initializeProcessMetadata(activityThread, context, loadedApk, name);
             Method makeApplication = loadedApk.getClass().getDeclaredMethod("makeApplication", boolean.class, Instrumentation.class);
             Application application = (Application) makeApplication.invoke(loadedApk, true, null);
             Field mInitialApplication = activityThread.getClass().getDeclaredField("mInitialApplication");
@@ -97,5 +102,56 @@ public class UserService {
         }
 
         return new Pair<>(service, token);
+    }
+
+    private static void initializeProcessMetadata(
+            ActivityThread thread, Context context, Object loadedApk, @Nullable String debugName) {
+        try {
+            Field boundApplication = ActivityThread.class.getDeclaredField("mBoundApplication");
+            boundApplication.setAccessible(true);
+            if (boundApplication.get(thread) != null) return;
+
+            // app_process does not receive the normal ActivityThread application binding.
+            // Some Android builds read this metadata during LoadedApk.makeApplication.
+            Class<?> bindDataClass = boundApplication.getType();
+            Constructor<?> constructor = bindDataClass.getDeclaredConstructor();
+            constructor.setAccessible(true);
+            Object bindData = constructor.newInstance();
+            setBindDataField(bindDataClass, bindData, "processName",
+                    userServiceProcessName(context.getPackageName(), debugName));
+            setBindDataField(bindDataClass, bindData, "appInfo", context.getApplicationInfo());
+            setBindDataField(bindDataClass, bindData, "info", loadedApk);
+            Object compatibilityInfo = loadedApk.getClass().getMethod("getCompatibilityInfo").invoke(loadedApk);
+            setBindDataField(bindDataClass, bindData, "compatInfo", compatibilityInfo);
+            boundApplication.set(thread, bindData);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.w(TAG, "Unable to initialize UserService process metadata", e);
+        }
+    }
+
+    private static String userServiceProcessName(String packageName, @Nullable String debugName) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            String processName = Process.myProcessName();
+            if (processName != null && !processName.isEmpty()) return processName;
+        }
+
+        // app_process --nice-name can set argv[0] without populating Process.myProcessName().
+        try (FileInputStream input = new FileInputStream("/proc/self/cmdline")) {
+            byte[] bytes = new byte[256];
+            int count = input.read(bytes);
+            int end = 0;
+            while (end < count && bytes[end] != 0) end++;
+            if (end > 0 && end < count) return new String(bytes, 0, end, StandardCharsets.UTF_8);
+        } catch (IOException ignored) {
+        }
+
+        return debugName != null && !debugName.isEmpty() ? debugName : packageName + ":user_service";
+    }
+
+    private static void setBindDataField(Class<?> bindDataClass, Object bindData, String name, Object value)
+            throws ReflectiveOperationException {
+        Field field = bindDataClass.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(bindData, value);
     }
 }
