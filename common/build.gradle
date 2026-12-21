@@ -1,0 +1,15 @@
+// Modified for MonetSU by MonetCarlos. See NOTICE.
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'com.monetcarlos.monetsu.common'
+    buildFeatures {
+        buildConfig = false
+    }
+}
+
+dependencies {
+    compileOnly libs.hidden.stub
+}

@@ -1,0 +1,16 @@
+<resources>
+    <color name="page">#F3F2F7</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="ink">#151518</color>
+    <color name="muted">#6C6C74</color>
+    <color name="link">#1268CB</color>
+    <color name="control_accent">#0088FF</color>
+    <color name="primary_button">#1769CF</color>
+    <color name="soft">#E8E7EE</color>
+    <color name="divider">#E6E6EB</color>
+    <color name="chevron">#B6B6BF</color>
+    <color name="glass_tint">#FFFFFF</color>
+    <color name="scrim">#290E1A34</color>
+    <color name="about_rose">#ECE3F3</color>
+    <color name="about_blue">#E8EEF9</color>
+</resources>

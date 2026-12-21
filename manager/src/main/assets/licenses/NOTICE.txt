@@ -1,0 +1,12 @@
+MonetSU 1.0.0 — MonetCarlos
+Independent modification of RikkaApps/Shizuku (Apache License 2.0),
+revision b844bc491f1790c72328e1a8e5b2349f8978f0ea.
+The modified management UI, package identifiers, starter, server,
+client discovery and authorization store are maintained independently.
+No original launcher images are included.
+
+Embedded Shizuku-API, revision a27f6e4151ba7b39965ca47edb2bf0aeed7102e5
+Copyright (c) 2021 RikkaW, MIT License (api/LICENSE).
+Adapted components from Super Monet 2.2.22, including AndroidLiquidGlass
+Copyright 2025 Kyant, Apache License 2.0.
+License texts and attribution are included in the app under Settings.

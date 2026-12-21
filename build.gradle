@@ -1,0 +1,32 @@
+// Modified for MonetSU by MonetCarlos. See NOTICE.
+plugins {
+    id("idea")
+}
+
+idea.module {
+    excludeDirs += file('out')
+}
+
+subprojects {
+    plugins.withId("com.android.base") {
+        android {
+            compileSdk = 36
+            buildToolsVersion = "36.0.0"
+            ndkVersion = "29.0.14206865"
+            defaultConfig {
+                minSdk = 31
+                targetSdk = 36
+            }
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_21
+                targetCompatibility = JavaVersion.VERSION_21
+            }
+        }
+    }
+}
+
+apply from: 'api/manifest.gradle'
+ext {
+    versionCode = 1
+    versionName = '1.0.0'
+}

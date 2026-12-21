@@ -1,0 +1,32 @@
+# MonetSU
+
+MonetSU 是 Android 12 及以上版本的独立授权管理器，包名为 `com.monetcarlos.monetsu`。界面复用超级莫奈的玻璃按钮、开关、底栏、配色和图标。服务可以通过电脑 ADB、无线调试或已有的 Root 环境启动。
+
+## 使用说明
+
+1. 安装后打开 MonetSU，选择一种启动方式。使用电脑时，在「电脑启动」里复制当前设备的命令，开启 USB 调试并在授权电脑上执行。安装路径可能随升级变化，每次升级后应重新复制。
+2. 无线启动需先允许通知，在系统开发者选项中开启无线调试，选择使用配对码配对设备，在 MonetSU 通知中输入配对码。配对成功后回到首页点「启动」。
+3. 在需要使用服务的应用中发起请求，核对应用名称和包名后再授权。授权将允许应用使用服务的 ADB 或 Root 权限。关闭授权会停止相关应用及其远程服务，请先保存工作。
+4. 在「应用」中管理授权。「开机自动启动」默认关闭，启用后可使用上次的方式尝试启动，受系统及设备限制。
+5. 「超级工具」会打开已安装的超级莫奈。没有安装时会请求浏览器打开 [Gitee 发行页](https://gitee.com/monetcarlos/super-monet-catalog/releases)，由用户自行选择版本下载。
+6. 「终端工具」将 rish 和 rish_monetsu.dex 写入选定的文件夹，不覆盖同名文件。
+
+## 兼容性
+
+保留第三方客户端所需的 Binder 接口、序列化类型、参数键与客户端 Provider 约定。客户端清单中原有权限名称仅用于识别，不作为 MonetSU 授权凭据。MonetSU 使用独立授权记录。已运行的其他兼容服务可能优先接入客户端，建议只运行一个服务。
+
+现有客户端可以继续显示其原有的服务名称。强制检查上游包名、签名或系统运行时权限的客户端可能无法使用。主界面目前为简体中文，跟随系统深浅色模式。
+
+## 构建
+
+使用 JDK 21、Android SDK 36、Build Tools 36.0.0、NDK 29.0.14206865 和 CMake 3.31.6。设置 ANDROID_HOME 或本地 sdk.dir 后在仓库根目录运行以下命令。
+
+```sh
+./gradlew :manager:assembleRelease
+```
+
+未签名 APK 位于 `manager/build/outputs/apk/release/`。用 Android SDK 的 apksigner 在本地签名。调试可单独运行 `./gradlew :manager:assembleDebug`。两种构建共享 rish 的生成路径，请分别构建。
+
+## 来源与许可
+
+本项目独立修改自 [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku/tree/b844bc491f1790c72328e1a8e5b2349f8978f0ea)，并内含 [Shizuku-API](https://github.com/RikkaApps/Shizuku-API/tree/a27f6e4151ba7b39965ca47edb2bf0aeed7102e5) 的适配版本。界面控件来自超级莫奈 2.2.22，包含 [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) 的改编代码。详见 [NOTICE](NOTICE)、[Apache 2.0](LICENSE) 和 [API 的 MIT 许可](api/LICENSE)。
