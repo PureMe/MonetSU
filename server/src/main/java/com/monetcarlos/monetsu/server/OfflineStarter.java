@@ -5,8 +5,11 @@ import android.content.pm.ApplicationInfo;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
 import android.os.Process;
+import android.os.RemoteException;
+import android.os.SystemClock;
 import android.util.Log;
 
 import com.monetcarlos.monetsu.IOfflineStarter;
@@ -26,12 +29,18 @@ import rikka.hidden.compat.adapter.ProcessObserverAdapter;
 public final class OfflineStarter extends IOfflineStarter.Stub {
     private static final String TAG = "MonetSUOfflineStarter";
     private static final String PACKAGE = ServerConstants.MANAGER_APPLICATION_ID;
+    private static final long[] RESTART_DELAYS = {5000L, 15000L, 30000L};
     private final int user;
     private final int managerUid;
     private final String apk;
     private final Handler handler = new Handler(Looper.myLooper());
     private final Runnable publish = this::publish;
     private boolean disabled;
+    private IBinder watchedService;
+    private IBinder.DeathRecipient serviceDeath;
+    private final Runnable recover = this::recoverService;
+    private long serviceConnectedAt;
+    private int recoveryAttempts;
 
     private OfflineStarter(int user, ApplicationInfo manager) {
         this.user = user;
@@ -83,8 +92,16 @@ public final class OfflineStarter extends IOfflineStarter.Stub {
         if (disabled) return false;
         long identity = Binder.clearCallingIdentity();
         try {
-            ApplicationInfo manager = currentManager();
-            if (manager == null) return false;
+            return launchService();
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
+    }
+
+    private boolean launchService() {
+        ApplicationInfo manager = currentManager();
+        if (manager == null || (manager.flags & ApplicationInfo.FLAG_STOPPED) != 0) return false;
+        try {
             String executable = new File(manager.nativeLibraryDir, "libmonetsu.so").getPath();
             java.lang.Process launch = new ProcessBuilder(executable, "--apk=" + apk, "--if-stopped")
                     .redirectOutput(new File("/dev/null"))
@@ -96,16 +113,71 @@ public final class OfflineStarter extends IOfflineStarter.Stub {
             Thread.currentThread().interrupt();
         } catch (Exception exception) {
             Log.w(TAG, "Unable to start MonetSU", exception);
-        } finally {
-            Binder.restoreCallingIdentity(identity);
         }
         return false;
+    }
+
+    @Override
+    public synchronized void watchService(IBinder service) throws RemoteException {
+        enforceManager();
+        if (disabled) return;
+        if (service == null) {
+            clearWatch();
+            recoveryAttempts = 0;
+        } else if (service != watchedService) {
+            if (!com.monetcarlos.monetsu.MonetSUApiConstants.BINDER_DESCRIPTOR.equals(service.getInterfaceDescriptor())) {
+                throw new IllegalArgumentException("Unexpected service binder");
+            }
+            clearWatch();
+            IBinder.DeathRecipient death = () -> handler.post(() -> serviceDied(service));
+            service.linkToDeath(death, 0);
+            watchedService = service;
+            serviceDeath = death;
+            serviceConnectedAt = SystemClock.elapsedRealtime();
+        }
+    }
+
+    private void clearWatch() {
+        handler.removeCallbacks(recover);
+        if (watchedService != null && serviceDeath != null) {
+            try {
+                watchedService.unlinkToDeath(serviceDeath, 0);
+            } catch (java.util.NoSuchElementException ignored) {
+                // The Binder may already be dead.
+            }
+        }
+        watchedService = null;
+        serviceDeath = null;
+    }
+
+    private synchronized void serviceDied(IBinder service) {
+        if (disabled || service != watchedService) return;
+        if (SystemClock.elapsedRealtime() - serviceConnectedAt >= 60_000L) recoveryAttempts = 0;
+        if (recoveryAttempts < RESTART_DELAYS.length) {
+            handler.postDelayed(recover, RESTART_DELAYS[recoveryAttempts]);
+        }
+    }
+
+    private void recoverService() {
+        synchronized (this) {
+            ApplicationInfo manager = currentManager();
+            if (disabled || manager == null || (manager.flags & ApplicationInfo.FLAG_STOPPED) != 0 ||
+                    watchedService == null || watchedService.isBinderAlive() ||
+                    recoveryAttempts >= RESTART_DELAYS.length) return;
+            recoveryAttempts++;
+            boolean started = launchService();
+            if (started) handler.post(this::publish);
+            if (recoveryAttempts < RESTART_DELAYS.length) {
+                handler.postDelayed(recover, RESTART_DELAYS[recoveryAttempts]);
+            }
+        }
     }
 
     @Override
     public synchronized void disable() {
         enforceManager();
         disabled = true;
+        clearWatch();
         handler.post(() -> System.exit(0));
     }
 

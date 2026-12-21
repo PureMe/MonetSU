@@ -60,8 +60,10 @@ import com.monetcarlos.monetsu.server.util.HandlerUtil;
 import com.monetcarlos.monetsu.server.util.UserHandleCompat;
 
 public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUClientManager, MonetSUConfigManager> {
+    private static boolean rootDropped;
 
     public static void main(String[] args) {
+        rootDropped = OsUtils.getUid() == 2000 && java.util.Arrays.asList(args).contains("--root-dropped");
         DdmHandleAppName.setAppName("monetsu_server", 0);
         RishConfig.setLibraryPath(System.getProperty("monetsu.library.path"));
 
@@ -317,11 +319,17 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
     @Override
     public int getFlagsForUid(int uid, int mask) {
         if (UserHandleCompat.getAppId(Binder.getCallingUid()) != managerAppId) {
-            LOGGER.w("updateFlagsForUid is allowed to be called only from the manager");
+            LOGGER.w("getFlagsForUid is allowed to be called only from the manager");
             return 0;
         }
         MonetSUConfig.PackageEntry entry = configManager.find(uid);
-        return entry == null ? 0 : entry.flags & mask;
+        int stored = entry == null ? 0 : entry.flags;
+        if ((mask & ServerConstants.FLAG_SESSION_ALLOWED) != 0 && (stored & ConfigManager.FLAG_ALLOWED) == 0) {
+            for (ClientRecord record : clientManager.findClients(uid)) {
+                if (record.allowed) return (stored | ServerConstants.FLAG_SESSION_ALLOWED) & mask;
+            }
+        }
+        return stored & mask;
     }
 
     @Override
@@ -379,7 +387,8 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
                     flags = entry.flags & ConfigManager.MASK_PERMISSION;
                 }
 
-                if (flags != 0) {
+                if (flags != 0 || clientManager.findClients(uid).stream()
+                        .anyMatch(record -> record.allowed && pi.packageName.equals(record.packageName))) {
                     list.add(pi);
                 } else if (pi.applicationInfo.metaData != null
                         && pi.applicationInfo.metaData.getBoolean("moe.shizuku.client.V3_SUPPORT", false)
@@ -396,6 +405,13 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
     @Override
     public boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
         //LOGGER.d("transact: code=%d, calling uid=%d", code, Binder.getCallingUid());
+        if (code == ServerConstants.BINDER_TRANSACTION_ROOT_DROPPED) {
+            enforceManagerPermission("getStartupIdentity");
+            data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            reply.writeNoException();
+            reply.writeBoolean(rootDropped);
+            return true;
+        }
         if (code == ServerConstants.BINDER_TRANSACTION_RUNTIME_LOG ||
             code == ServerConstants.BINDER_TRANSACTION_CLEAR_RUNTIME_LOG) {
             if (!checkCallerManagerPermission("runtimeLog", Binder.getCallingUid(), Binder.getCallingPid())) {
@@ -408,11 +424,21 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
                 return true;
             }
             boolean enabled = data.readBoolean();
+            boolean includeMetadata = data.dataAvail() > 0 && data.readBoolean();
             if (RuntimeLog.setEnabled(enabled) && enabled) {
                 RuntimeLog.add("Service active in " + (OsUtils.getUid() == 0 ? "Root" : "ADB") + " mode");
             }
             reply.writeNoException();
-            reply.writeStringList(RuntimeLog.snapshot());
+            List<RuntimeLog.Entry> entries = RuntimeLog.snapshot();
+            List<String> lines = new ArrayList<>(entries.size());
+            for (RuntimeLog.Entry entry : entries) lines.add(entry.line);
+            reply.writeStringList(lines);
+            if (includeMetadata) {
+                for (RuntimeLog.Entry entry : entries) {
+                    reply.writeLong(entry.timestamp);
+                    reply.writeInt(entry.level.ordinal());
+                }
+            }
             return true;
         }
         if (code == ServerConstants.BINDER_TRANSACTION_getApplications) {

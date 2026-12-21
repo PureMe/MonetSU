@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
+import com.monetcarlos.monetsu.manager.MonetSUSettings
 import java.util.WeakHashMap
 import java.util.function.Consumer
 import kotlin.math.ceil
@@ -71,10 +72,14 @@ class GlassHdr(private val activity: Activity) {
 
     fun supported(): Boolean = Build.VERSION.SDK_INT >= 34 && activity.display?.isHdr == true
 
-    fun update(glassEnabled: Boolean, optionsEnabled: Boolean) {
-        glassOn.value = glassEnabled
+    fun applyPreferences() {
+        val preferences = MonetSUSettings.getPreferences()
+        val glassEnabled = preferences.getBoolean(MonetSUSettings.GLASS_HDR_HIGHLIGHTS, true)
         darkMode.value = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
+        val optionsEnabled = !darkMode.value &&
+            preferences.getBoolean(MonetSUSettings.HDR_OPTION_BACKGROUNDS, false)
+        glassOn.value = glassEnabled
         if (optionOn.value != optionsEnabled) {
             optionOn.value = optionsEnabled
             invalidateOptionBackgrounds()
@@ -167,8 +172,8 @@ private object GlassGlintGainmap {
     }, GLASS_HEADROOM)
 }
 
-internal fun Modifier.hdrOptionFill(hdr: GlassHdr): Modifier = drawWithCache {
-    if (Build.VERSION.SDK_INT < 34 || !hdr.canDrawOptions) return@drawWithCache onDrawBehind {}
+internal fun Modifier.hdrOptionFill(hdr: GlassHdr?): Modifier = drawWithCache {
+    if (Build.VERSION.SDK_INT < 34 || hdr?.canDrawOptions != true) return@drawWithCache onDrawBehind {}
     val bounds = Rect(0, 0, ceil(size.width).toInt(), ceil(size.height).toInt())
     val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 86 }
     onDrawBehind {

@@ -13,8 +13,11 @@ class BootCompleteReceiver : BroadcastReceiver() {
         val locked = intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED
         if (!locked && intent.action != Intent.ACTION_BOOT_COMPLETED) return
         if (!ServiceRecovery.automaticAllowed() || MonetSU.pingBinder()) return
-        val mode = StartMode.last() ?: return
-        // Wireless starts can wait for Wi-Fi after the first unlock; Root does not need networking.
-        if (!locked || mode == StartMode.ROOT) BootStartupJob.schedule(context, mode)
+        val bootMode = BootStartupJob.currentMode(context)
+        val mode = bootMode.transport() ?: return
+        // Keep the previous boot-broadcast behavior for users already starting as Root.
+        if (!locked || (bootMode == BootMode.BROADCAST && mode == StartMode.ROOT)) {
+            BootStartupJob.schedule(context, bootMode, mode)
+        }
     }
 }

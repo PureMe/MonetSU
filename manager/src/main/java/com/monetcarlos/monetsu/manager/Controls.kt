@@ -2,6 +2,8 @@ package com.monetcarlos.monetsu.manager
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
@@ -48,12 +50,41 @@ internal val cardShape = RoundedCornerShape(24.dp)
         RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { Glyph(icon,Color.White,21) }
 }
 
-@Composable internal fun Block(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(cardShape).background(paper()), content = content)
+@Composable internal fun Block(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().clip(cardShape).background(paper()).hdrOptionFill(LocalGlassHdr.current),
+        content = content,
+    )
 }
 
 @Composable internal fun Rule() = Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(.6.dp)
     .background(colorResource(R.color.divider)))
+
+@Composable
+internal fun <T> FilterOptions(
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { option ->
+            val active = option == selected
+            Box(
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(if (active) accent().copy(alpha = .14f) else paper())
+                    .selectable(selected = active, role = Role.RadioButton) { onSelect(option) }
+                    .heightIn(min = 48.dp).padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Label(label(option), 14, if (active) accent() else ink())
+            }
+        }
+    }
+}
 
 @Composable
 internal fun Line(

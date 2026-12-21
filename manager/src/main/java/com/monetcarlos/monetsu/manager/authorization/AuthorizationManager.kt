@@ -2,10 +2,18 @@
 package com.monetcarlos.monetsu.manager.authorization
 
 import android.content.pm.PackageInfo
+import android.os.IBinder
 import android.os.Parcel
 import com.monetcarlos.monetsu.server.ServerConstants
 import rikka.parcelablelist.ParcelableListSlice
 import com.monetcarlos.monetsu.MonetSU
+import moe.shizuku.server.IShizukuService
+
+internal enum class AppPermission {
+    NONE, SESSION, PERMANENT;
+
+    val granted get() = this != NONE
+}
 
 object AuthorizationManager {
 
@@ -35,9 +43,28 @@ object AuthorizationManager {
 
     fun getPackages() = getApplications(-1)
 
-    fun granted(uid: Int) = (MonetSU.getFlagsForUid(uid, MASK_PERMISSION) and FLAG_ALLOWED) != 0
+    internal fun status(uid: Int): AppPermission {
+        val flags = MonetSU.getFlagsForUid(uid, MASK_PERMISSION or ServerConstants.FLAG_SESSION_ALLOWED)
+        return when {
+            flags and FLAG_ALLOWED != 0 -> AppPermission.PERMANENT
+            flags and ServerConstants.FLAG_SESSION_ALLOWED != 0 -> AppPermission.SESSION
+            else -> AppPermission.NONE
+        }
+    }
 
     fun setGranted(uid: Int, allowed: Boolean) {
         MonetSU.updateFlagsForUid(uid, MASK_PERMISSION, if (allowed) FLAG_ALLOWED else 0)
+    }
+
+    internal fun revokeSelected(binder: IBinder, selection: Map<Int, Set<String>>): Int {
+        if (MonetSU.getBinder() != binder || !binder.isBinderAlive) return 0
+        val installed = getPackages().groupBy({ it.applicationInfo?.uid }, { it.packageName })
+        val service = IShizukuService.Stub.asInterface(binder)
+        return selection.count { (uid, selectedPackages) ->
+            val sameApps = installed[uid]?.toSet() == selectedPackages
+            sameApps && MonetSU.getBinder() == binder && binder.isBinderAlive && runCatching {
+                service.updateFlagsForUid(uid, MASK_PERMISSION, 0)
+            }.isSuccess
+        }
     }
 }

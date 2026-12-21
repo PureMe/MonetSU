@@ -39,6 +39,11 @@ internal object OfflineAccess {
 
     fun start(): Boolean = isEnabled() && starter.value?.startMonetSU() == true
 
+    fun watchService(service: IBinder?): Boolean {
+        val current = starter.value ?: return false
+        return runCatching { current.watchService(service) }.isSuccess
+    }
+
     @Synchronized
     private fun disconnected(binder: IBinder) {
         if (starter.value?.asBinder() == binder) clear()

@@ -25,9 +25,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class RuntimeLogsActivity : LogExportActivity() {
-    private var startupLog by mutableStateOf<List<String>>(emptyList())
-    private var localLog by mutableStateOf<List<String>>(emptyList())
-    private var serviceLog by mutableStateOf<List<String>?>(null)
+    private var startupLog by mutableStateOf<List<RuntimeLog.Entry>>(emptyList())
+    private var localLog by mutableStateOf<List<RuntimeLog.Entry>>(emptyList())
+    private var serviceLog by mutableStateOf<List<RuntimeLog.Entry>?>(null)
+    private var filter by mutableStateOf(LogFilter.ALL)
+    private var retention by mutableStateOf(LogRetention.ONE_DAY)
     private var showClearConfirmation by mutableStateOf(false)
     private var clearing by mutableStateOf(false)
     private val logAccess = Mutex()
@@ -38,6 +40,8 @@ class RuntimeLogsActivity : LogExportActivity() {
             finish()
             return
         }
+        filter = Diagnostics.filter()
+        retention = Diagnostics.retention()
         showSubpage {
             ScrollViewport { top, bottom ->
                 LazyColumn(
@@ -49,6 +53,22 @@ class RuntimeLogsActivity : LogExportActivity() {
                         Action(stringResource(R.string.ms_back), click = ::returnToParent)
                         Spacer(Modifier.height(12.dp))
                         Label(stringResource(R.string.ms_live_log), 30, weight = FontWeight.Bold)
+                    }
+                    item {
+                        FilterOptions(LogFilter.entries, filter, { stringResource(it.label) }) {
+                            filter = it
+                            Diagnostics.setFilter(it)
+                        }
+                    }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Label(stringResource(R.string.ms_log_retention), 15, muted())
+                            FilterOptions(LogRetention.entries, retention, { stringResource(it.label) }) {
+                                Diagnostics.setRetention(it)
+                                retention = it
+                                startupLog = StartupJournal.snapshot(this@RuntimeLogsActivity)
+                            }
+                        }
                     }
                     if (startupLog.isNotEmpty() || localLog.isNotEmpty() || !serviceLog.isNullOrEmpty()) {
                         item {
@@ -62,9 +82,9 @@ class RuntimeLogsActivity : LogExportActivity() {
                             }
                         }
                     }
-                    logs(R.string.ms_startup_diagnostics, startupLog, R.string.ms_log_empty)
-                    logs(R.string.ms_log_manager, localLog, R.string.ms_log_empty)
-                    logs(R.string.ms_log_service, serviceLog, R.string.ms_log_service_missing)
+                    logs(R.string.ms_startup_diagnostics, startupLog)
+                    logs(R.string.ms_log_manager, localLog)
+                    logs(R.string.ms_log_service, serviceLog)
                 }
             }
             if (showClearConfirmation) {
@@ -90,15 +110,15 @@ class RuntimeLogsActivity : LogExportActivity() {
         val report = buildString {
             appendLine("MonetSU ${BuildConfig.VERSION_NAME}")
             appendLine(getString(R.string.ms_startup_diagnostics))
-            startupLog.forEach { appendLine(it) }
+            filtered(startupLog).forEach { appendLine(it.line) }
             appendLine()
             appendLine(getString(R.string.ms_log_manager))
-            localLog.forEach { appendLine(it) }
+            filtered(localLog).forEach { appendLine(it.line) }
             appendLine()
             appendLine(getString(R.string.ms_log_service))
             val remote = serviceLog
             if (remote == null) appendLine(getString(R.string.ms_log_service_missing))
-            else remote.forEach { appendLine(it) }
+            else filtered(remote).forEach { appendLine(it.line) }
         }
         exportLog("MonetSU-runtime-log.txt", report)
     }
@@ -123,15 +143,29 @@ class RuntimeLogsActivity : LogExportActivity() {
         }
     }
 
-    private fun LazyListScope.logs(title: Int, lines: List<String>?, empty: Int) {
+    private fun filtered(entries: List<RuntimeLog.Entry>): List<RuntimeLog.Entry> {
+        val cutoff = retention.cutoff()
+        return entries.filter {
+            (it.timestamp == 0L || it.timestamp >= cutoff) &&
+                (filter.level == null || it.level == filter.level)
+        }
+    }
+
+    private fun LazyListScope.logs(title: Int, entries: List<RuntimeLog.Entry>?) {
+        val lines = filtered(entries.orEmpty())
         item {
             Label(stringResource(title), 17, weight = FontWeight.SemiBold)
-            if (lines.isNullOrEmpty()) {
-                Label(stringResource(if (lines == null) empty else R.string.ms_log_empty), 14, muted())
+            if (lines.isEmpty()) {
+                val message = when {
+                    entries == null -> R.string.ms_log_service_missing
+                    filter != LogFilter.ALL -> R.string.ms_log_no_matches
+                    else -> R.string.ms_log_empty
+                }
+                Label(stringResource(message), 14, muted())
             }
         }
-        items(lines.orEmpty().asReversed()) { line ->
-            Block { Label(line, 13, modifier = Modifier.padding(12.dp)) }
+        items(lines.asReversed()) { entry ->
+            Block { Label(entry.line, 13, modifier = Modifier.padding(12.dp)) }
         }
     }
 }

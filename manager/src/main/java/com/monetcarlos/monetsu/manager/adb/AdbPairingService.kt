@@ -206,7 +206,7 @@ class AdbPairingService : Service() {
             stopSearch()
         } else {
             PairingStatus.update(PairingStatus.Phase.FAILED)
-            RuntimeLog.add("Wireless pairing failed")
+            RuntimeLog.add(RuntimeLog.Level.ERROR, "Wireless pairing failed")
             StartupJournal.record(StartupJournal.Event.PAIR_FAILED, exception?.javaClass?.simpleName.orEmpty())
             title = localizedString(R.string.notification_adb_pairing_failed_title)
 

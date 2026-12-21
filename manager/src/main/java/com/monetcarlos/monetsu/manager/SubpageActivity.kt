@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -28,27 +29,40 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.animation.doOnEnd
 import com.kyant.shapes.RoundedRectangle
+import com.monetcarlos.monetsu.manager.glass.GlassHdr
+import com.monetcarlos.monetsu.manager.glass.LocalGlassHdr
 import kotlin.math.roundToInt
 
 private val pageShape = RoundedRectangle(32.dp)
 
 internal class BackMotion(
+    animateEntrance: Boolean = false,
     private val onClose: () -> Unit,
 ) : OnBackPressedCallback(true) {
     var progress by mutableFloatStateOf(0f)
         private set
     var offset by mutableFloatStateOf(0f)
         private set
+    var entrance by mutableFloatStateOf(if (animateEntrance) 0f else 1f)
+        private set
     private var direction = 1f
     private var startProgress = 0f
     private var startOffset = 0f
+    private var gestureInProgress = false
     var isClosing = false
         private set
     private var animation: ValueAnimator? = null
 
+    fun enter() {
+        if (!gestureInProgress && !isClosing && entrance < 1f) {
+            animate(0f, 0f, DIALOG_ENTRANCE_MS, targetEntrance = 1f)
+        }
+    }
+
     override fun handleOnBackStarted(backEvent: BackEventCompat) {
         if (isClosing) return
         cancelAnimation()
+        gestureInProgress = true
         direction = if (backEvent.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
         startProgress = progress
         startOffset = offset
@@ -62,7 +76,8 @@ internal class BackMotion(
     }
 
     override fun handleOnBackCancelled() {
-        if (!isClosing) animate(0f, 0f, 200)
+        gestureInProgress = false
+        if (!isClosing) animate(0f, 0f, 200, targetEntrance = 1f)
     }
 
     override fun handleOnBackPressed() = close(direction)
@@ -71,7 +86,7 @@ internal class BackMotion(
         if (isClosing) return
         isClosing = true
         if (progress == 0f) direction = defaultDirection
-        animate(1f, direction, ((1f - progress) * 250).roundToInt().coerceAtLeast(90), onClose)
+        animate(1f, direction, ((1f - progress) * 250).roundToInt().coerceAtLeast(90), complete = onClose)
     }
 
     fun dispose() {
@@ -85,10 +100,17 @@ internal class BackMotion(
         running?.cancel()
     }
 
-    private fun animate(target: Float, targetOffset: Float, duration: Int, complete: (() -> Unit)? = null) {
+    private fun animate(
+        target: Float,
+        targetOffset: Float,
+        duration: Int,
+        targetEntrance: Float = entrance,
+        complete: (() -> Unit)? = null,
+    ) {
         cancelAnimation()
         val fromProgress = progress
         val fromOffset = offset
+        val fromEntrance = entrance
         val transition = ValueAnimator.ofFloat(0f, 1f).apply {
             this.duration = duration.toLong()
             interpolator = PathInterpolator(.4f, 0f, .2f, 1f)
@@ -96,6 +118,7 @@ internal class BackMotion(
                 val fraction = it.animatedValue as Float
                 progress = interpolate(fromProgress, target, fraction)
                 offset = interpolate(fromOffset, targetOffset, fraction)
+                entrance = interpolate(fromEntrance, targetEntrance, fraction)
             }
             doOnEnd {
                 if (animation === it) {
@@ -114,6 +137,7 @@ internal class BackMotion(
 
 abstract class SubpageActivity : LocalizedActivity() {
     private val backMotion by lazy { BackMotion { finish() } }
+    private val hdr by lazy { GlassHdr(this) }
     private var animateEntry = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,6 +149,16 @@ abstract class SubpageActivity : LocalizedActivity() {
             overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
         }
         onBackPressedDispatcher.addCallback(this, backMotion)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hdr.applyPreferences()
+    }
+
+    override fun onStop() {
+        hdr.stop()
+        super.onStop()
     }
 
     protected fun showSubpage(content: @Composable () -> Unit) {
@@ -143,7 +177,9 @@ abstract class SubpageActivity : LocalizedActivity() {
                     shape = pageShape
                     clip = progress > 0f
                     shadowElevation = if (progress > 0f) 10.dp.toPx() else 0f
-                }.background(canvasColor())) { content() }
+                }.background(canvasColor())) {
+                    CompositionLocalProvider(LocalGlassHdr provides hdr, content = content)
+                }
             }
         } })
     }

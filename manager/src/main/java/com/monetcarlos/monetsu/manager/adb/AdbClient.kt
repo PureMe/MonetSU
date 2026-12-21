@@ -2,10 +2,6 @@
 package com.monetcarlos.monetsu.manager.adb
 
 import android.util.Log
-import com.monetcarlos.monetsu.manager.adb.AdbProtocol.ADB_AUTH_RSAPUBLICKEY
-import com.monetcarlos.monetsu.manager.adb.AdbProtocol.ADB_AUTH_SIGNATURE
-import com.monetcarlos.monetsu.manager.adb.AdbProtocol.ADB_AUTH_TOKEN
-import com.monetcarlos.monetsu.manager.adb.AdbProtocol.A_AUTH
 import com.monetcarlos.monetsu.manager.adb.AdbProtocol.A_CLSE
 import com.monetcarlos.monetsu.manager.adb.AdbProtocol.A_CNXN
 import com.monetcarlos.monetsu.manager.adb.AdbProtocol.A_MAXDATA
@@ -20,6 +16,7 @@ import rikka.core.util.BuildUtils
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.ByteBuffer
@@ -53,36 +50,21 @@ class AdbClient(private val host: String, private val port: Int, private val key
 
         write(A_CNXN, A_VERSION, A_MAXDATA, "host::")
 
-        var message = read()
-        if (message.command == A_STLS) {
-            if (!BuildUtils.atLeast29) {
-                error("Connect to adb with TLS is not supported before Android 9")
-            }
-            write(A_STLS, A_STLS_VERSION, 0)
+        if (read().command != A_STLS) throw IOException("Wireless debugging requires TLS")
+        check(BuildUtils.atLeast29) { "ADB over TLS requires Android 10 or later" }
+        write(A_STLS, A_STLS_VERSION, 0)
 
-            val sslContext = key.sslContext
-            tlsSocket = sslContext.socketFactory.createSocket(socket, host, port, true) as SSLSocket
-            tlsSocket.soTimeout = socket.soTimeout
-            tlsSocket.startHandshake()
-            Log.d(TAG, "Handshake succeeded.")
+        val sslContext = key.sslContext
+        tlsSocket = sslContext.socketFactory.createSocket(socket, host, port, true) as SSLSocket
+        tlsSocket.soTimeout = socket.soTimeout
+        tlsSocket.startHandshake()
+        Log.d(TAG, "Handshake succeeded.")
 
-            tlsInputStream = DataInputStream(tlsSocket.inputStream)
-            tlsOutputStream = DataOutputStream(tlsSocket.outputStream)
-            useTls = true
+        tlsInputStream = DataInputStream(tlsSocket.inputStream)
+        tlsOutputStream = DataOutputStream(tlsSocket.outputStream)
+        useTls = true
 
-            message = read()
-        } else if (message.command == A_AUTH) {
-            if (message.command != A_AUTH && message.arg0 != ADB_AUTH_TOKEN) error("not A_AUTH ADB_AUTH_TOKEN")
-            write(A_AUTH, ADB_AUTH_SIGNATURE, 0, key.sign(message.data))
-
-            message = read()
-            if (message.command != A_CNXN) {
-                write(A_AUTH, ADB_AUTH_RSAPUBLICKEY, 0, key.adbPublicKey)
-                message = read()
-            }
-        }
-
-        if (message.command != A_CNXN) error("not A_CNXN")
+        if (read().command != A_CNXN) throw IOException("Wireless debugging did not acknowledge the connection")
     }
 
     fun shellCommand(command: String, listener: ((ByteArray) -> Unit)?) {
@@ -139,13 +121,8 @@ class AdbClient(private val host: String, private val port: Int, private val key
         val dataLength = buffer.int
         val checksum = buffer.int
         val magic = buffer.int
-        val data: ByteArray?
-        if (dataLength >= 0) {
-            data = ByteArray(dataLength)
-            inputStream.readFully(data, 0, dataLength)
-        } else {
-            data = null
-        }
+        if (dataLength !in 0..A_MAXDATA) throw IOException("Invalid ADB payload length")
+        val data = ByteArray(dataLength).also { inputStream.readFully(it) }
         val message = AdbMessage(command, arg0, arg1, dataLength, checksum, magic, data)
         message.validateOrThrow()
         Log.d(TAG, "read ${message.toStringShort()}")

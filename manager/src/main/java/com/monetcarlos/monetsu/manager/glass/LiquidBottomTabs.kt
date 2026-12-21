@@ -244,7 +244,7 @@ fun LiquidBottomTabs(
                 val strength = 1f - lensBlend()
                 if (strength > 0f) {
                     val tint = if (darkGlass) Color.White else Color.Black
-                    val opacity = if (darkGlass || hdr?.hasHeadroom == true) .10f else .074f
+                    val opacity = if (darkGlass || hdr?.canDraw == true) .10f else .074f
                     drawCapsuleSurface(tint.copy(alpha = opacity * strength))
                 }
             })

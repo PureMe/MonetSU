@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 /** Observes only the MonetSU service, and only while this manager process is alive. */
 internal object ServiceRecovery {
     private const val ENABLED = "recover_on_disconnect"
+    private const val GUARD_ENABLED = "guard_service_process"
     private const val PAUSED_BOOT = "service_manually_stopped_on_boot"
     private const val HEALTHY_MS = 60_000L
     private val delays = longArrayOf(5_000, 15_000, 30_000)
@@ -32,16 +33,42 @@ internal object ServiceRecovery {
     private var attempts = 0
     private var recovery: Job? = null
     @Volatile private var manualStarts = 0
+    private var guardArmed = false
 
     fun initialize() {
         if (UserHandleCompat.myUserId() != 0) return
         MonetSU.addBinderReceivedListenerSticky(::connected)
         MonetSU.addBinderDeadListener(::disconnected)
+        scope.launch { OfflineAccess.connection.collect { updateGuard() } }
     }
 
     fun bootNumber() = Settings.Global.getInt(application.contentResolver, Settings.Global.BOOT_COUNT, 0)
 
     fun isEnabled() = prefs.getBoolean(ENABLED, false)
+    fun isGuardEnabled() = prefs.getBoolean(GUARD_ENABLED, false)
+
+    fun setGuardEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(GUARD_ENABLED, enabled).apply()
+        if (enabled) updateGuard() else clearGuard()
+    }
+
+    private fun clearGuard() {
+        OfflineAccess.watchService(null)
+        guardArmed = false
+    }
+
+    private fun updateGuard() {
+        if (OfflineAccess.connection.value == null) {
+            guardArmed = false
+            return
+        }
+        val binder = current ?: return
+        if (!isGuardEnabled() || mode != StartMode.WIRELESS || !automaticAllowed()) {
+            clearGuard()
+            return
+        }
+        guardArmed = OfflineAccess.watchService(binder)
+    }
 
     fun setEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(ENABLED, enabled).apply()
@@ -54,6 +81,7 @@ internal object ServiceRecovery {
     fun pauseForStop() {
         prefs.edit().putInt(PAUSED_BOOT, bootNumber()).apply()
         recovery?.cancel()
+        clearGuard()
         BootStartupJob.cancel(application)
         StartupJournal.record(Event.STOP)
     }
@@ -61,6 +89,7 @@ internal object ServiceRecovery {
     suspend fun runManual(action: suspend () -> Unit) {
         manualStarts++
         recovery?.cancel()
+        clearGuard()
         BootStartupJob.cancel(application)
         try {
             action()
@@ -69,6 +98,7 @@ internal object ServiceRecovery {
             connectedAt = SystemClock.elapsedRealtime()
         } finally {
             manualStarts--
+            updateGuard()
         }
     }
 
@@ -80,12 +110,17 @@ internal object ServiceRecovery {
         mode = activeMode
         connectedAt = SystemClock.elapsedRealtime()
         MonetSUSettings.setLastLaunchMode(activeMode.preference)
+        updateGuard()
     }
 
     private fun disconnected() {
         if (MonetSU.pingBinder() || current == null) return
         current = null
         val previousMode = mode ?: return
+        if (guardArmed && isGuardEnabled() && OfflineAccess.connection.value != null) {
+            guardArmed = false
+            return
+        }
         if (!isEnabled() || !automaticAllowed() || recovery?.isActive == true) return
         if (SystemClock.elapsedRealtime() - connectedAt >= HEALTHY_MS) attempts = 0
 

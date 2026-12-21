@@ -16,6 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import com.monetcarlos.monetsu.manager.Action
 import com.monetcarlos.monetsu.manager.Block
 import com.monetcarlos.monetsu.manager.Label
+import com.monetcarlos.monetsu.manager.dialogEntrance
+import com.monetcarlos.monetsu.manager.rememberDialogEntrance
 import com.monetcarlos.monetsu.manager.SubpageActivity
 import com.monetcarlos.monetsu.manager.R
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +71,8 @@ abstract class LogExportActivity : SubpageActivity() {
 @Composable
 internal fun ClearLogDialog(onDismiss: () -> Unit, onClear: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        Block {
+        val entrance = rememberDialogEntrance()
+        Block(Modifier.padding(vertical = 12.dp).dialogEntrance(entrance)) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)

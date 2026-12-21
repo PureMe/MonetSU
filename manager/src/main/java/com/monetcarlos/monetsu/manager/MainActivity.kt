@@ -1,5 +1,6 @@
 package com.monetcarlos.monetsu.manager
 
+import android.app.ActivityManager
 import android.content.*
 import android.os.Build
 import android.os.Bundle
@@ -7,6 +8,8 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.Crossfade
@@ -17,7 +20,9 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
@@ -29,17 +34,22 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.kyant.backdrop.backdrops.*
 import com.monetcarlos.monetsu.MonetSU
 import com.monetcarlos.monetsu.MonetSUApiConstants
 import com.monetcarlos.monetsu.manager.adb.*
 import com.monetcarlos.monetsu.manager.authorization.AuthorizationManager
+import com.monetcarlos.monetsu.manager.authorization.AppPermission
 import com.monetcarlos.monetsu.RuntimeLog
 import com.monetcarlos.monetsu.manager.diagnostics.CrashLogActivity
 import com.monetcarlos.monetsu.manager.diagnostics.Diagnostics
@@ -48,12 +58,23 @@ import com.monetcarlos.monetsu.manager.diagnostics.StartupJournal
 import com.monetcarlos.monetsu.manager.glass.*
 import com.monetcarlos.monetsu.manager.ktx.*
 import com.monetcarlos.monetsu.manager.receiver.BootStartupJob
+import com.monetcarlos.monetsu.manager.receiver.BootMode
 import com.monetcarlos.monetsu.manager.shell.ShellTutorialActivity
 import com.monetcarlos.monetsu.manager.starter.*
 import com.monetcarlos.monetsu.manager.utils.AppIconCache
 import kotlinx.coroutines.*
 
-private data class Client(val name:String, val pkg:String, val uid:Int, val icon:ImageBitmap?, val granted:Boolean)
+private data class Client(val name:String, val pkg:String, val uid:Int, val icon:ImageBitmap?, val permission:AppPermission) {
+    val granted get() = permission.granted
+}
+
+private enum class AppFilter(@StringRes val label: Int) {
+    ALL(R.string.ms_filter_all),
+    GRANTED(R.string.ms_filter_granted),
+    NOT_GRANTED(R.string.ms_filter_not_granted);
+
+    fun includes(client: Client) = this == ALL || client.granted == (this == GRANTED)
+}
 private val blue = Color(0xff007aff)
 
 private enum class Appearance(@StringRes val label: Int, val nightMode: Int) {
@@ -64,23 +85,33 @@ private enum class Appearance(@StringRes val label: Int, val nightMode: Int) {
 
 private enum class Sheet(@StringRes val title: Int) {
     APPEARANCE(R.string.ms_appearance),
+    APP_ICON(R.string.ms_app_icon),
+    UPDATES(R.string.ms_update_title),
+    BOOT_MODE(R.string.ms_boot_modes),
     LANGUAGE(R.string.ms_language),
     STOP(R.string.ms_stop_service),
     COMPUTER(R.string.ms_computer_start),
     ROOT(R.string.ms_root_start),
     WIRELESS(R.string.ms_wireless_start),
+    WIRELESS_PORT(R.string.ms_wireless_port),
     STARTUP_OPTIONS(R.string.ms_start_methods),
     ABOUT(R.string.ms_about),
-    LICENSES(R.string.ms_licenses)
+    LICENSES(R.string.ms_licenses),
+    BATCH_REVOKE(R.string.ms_batch_revoke)
 }
 
-private class DetailPage(val sheet: Sheet, val document: String?, val back: BackMotion)
+private class DetailPage(
+    val sheet: Sheet,
+    val document: String?,
+    val replacesDialog: Boolean,
+    val back: BackMotion,
+)
 
-private data class RunningService(val uid: Int, val apiVersion: Int) {
+private data class RunningService(val uid: Int, val apiVersion: Int, val rootDropped: Boolean) {
     val launchMode: String
         get() = when (uid) {
             0 -> "Root"
-            2000 -> "ADB"
+            2000 -> if (rootDropped) "Shell" else "ADB"
             else -> "UID $uid"
         }
 }
@@ -89,18 +120,46 @@ class MainActivity : LocalizedActivity() {
     private var tab by mutableIntStateOf(0)
     private var loggingEnabled by mutableStateOf(true)
     private var appearance by mutableStateOf(Appearance.SYSTEM)
+    private var iconStyle by mutableStateOf(LauncherIconStyle.SYSTEM)
+    private var configuredWirelessPort by mutableStateOf<Int?>(null)
+    private var updateChannel by mutableStateOf(UpdateChannel.GITHUB)
+    private var autoUpdates by mutableStateOf(true)
+    private var checkingUpdate by mutableStateOf(false)
+    private var availableUpdate by mutableStateOf<UpdateFeed.Release?>(null)
+    private var updateJob: Job? = null
+    private val iconPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == LauncherIcons.STYLE_KEY) iconStyle = LauncherIcons.current()
+    }
+    private val pickIcon = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) lifecycleScope.launch {
+            try {
+                val photo = withContext(Dispatchers.IO) { LauncherIcons.readPhoto(this@MainActivity, uri) }
+                if (!LauncherIcons.applyPhoto(this@MainActivity, photo)) toast(getString(R.string.ms_app_icon_error))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                toast(getString(R.string.ms_app_icon_error))
+            }
+        }
+    }
+    private var bootMode by mutableStateOf(BootMode.OFF)
     private var detailPage by mutableStateOf<DetailPage?>(null)
     private var service by mutableStateOf<RunningService?>(null)
     private var clients by mutableStateOf<List<Client>>(emptyList())
     private var loadFailed by mutableStateOf(false)
     private var query by mutableStateOf("")
+    private var appFilter by mutableStateOf(AppFilter.ALL)
+    private var selection by mutableStateOf<Set<Int>?>(null)
+    private var updatingPermissions by mutableStateOf(false)
     private var refreshJob:Job? = null
     private val connected = MonetSU.OnBinderReceivedListener {
         RuntimeLog.add("Service connected")
         reload()
     }
     private val disconnected = MonetSU.OnBinderDeadListener {
-        RuntimeLog.add("Service disconnected")
+        RuntimeLog.add(RuntimeLog.Level.WARNING, "Service disconnected")
+        selection = null
+        if (detailPage?.sheet == Sheet.BATCH_REVOKE) dismissSheet()
         reload()
     }
     private val hdr by lazy { GlassHdr(this) }
@@ -139,14 +198,15 @@ class MainActivity : LocalizedActivity() {
             loadFailed = false
             if (!MonetSU.pingBinder()) { service = null; clients = emptyList(); return@launch }
             try {
-                val current = RunningService(MonetSU.getUid(), MonetSU.getVersion())
+                val uid = MonetSU.getUid()
+                val current = RunningService(uid, MonetSU.getVersion(), uid == 2000 && StartMode.rootWasDropped())
                 service = current
                 clients = withContext(Dispatchers.IO) {
                     Diagnostics.readServiceLog()
                     AuthorizationManager.getPackages().mapNotNull { pi ->
                         val ai = pi.applicationInfo ?: return@mapNotNull null
                         val icon = runCatching { AppIconCache.getOrLoadBitmap(this@MainActivity,ai,ai.uid/100000,120)?.asImageBitmap() }.getOrNull()
-                        Client(ai.loadLabel(packageManager).toString(),pi.packageName,ai.uid,icon,AuthorizationManager.granted(ai.uid))
+                        Client(ai.loadLabel(packageManager).toString(),pi.packageName,ai.uid,icon,AuthorizationManager.status(ai.uid))
                     }.sortedBy { it.name.lowercase() }
                 }
             } catch(e:CancellationException) { throw e }
@@ -159,9 +219,19 @@ class MainActivity : LocalizedActivity() {
         enableEdgeToEdge()
         tab = state?.getInt("tab") ?: 0
         loggingEnabled = Diagnostics.isLoggingEnabled()
+        bootMode = BootStartupJob.currentMode(this)
         appearance = Appearance.entries.first { it.nightMode == MonetSUSettings.getNightMode() }
+        iconStyle = LauncherIcons.current()
+        configuredWirelessPort = MonetSUSettings.getWirelessPort()
+        updateChannel = UpdateFeed.channel()
+        autoUpdates = MonetSUSettings.getPreferences().getBoolean(UpdateFeed.AUTO, true)
+        MonetSUSettings.getPreferences().registerOnSharedPreferenceChangeListener(iconPreferenceListener)
         onBackPressedDispatcher.addCallback(this) {
-            if (tab != 0) tab = 0 else finish()
+            when {
+                tab == 1 && selection != null -> selection = null
+                tab != 0 -> tab = 0
+                else -> finish()
+            }
         }
         setContentView(ComposeView(this).apply { setContent {
             CompositionLocalProvider(LocalGlassHdr provides hdr) { Screen() }
@@ -170,10 +240,18 @@ class MainActivity : LocalizedActivity() {
         MonetSU.addBinderDeadListener(disconnected)
     }
     override fun onSaveInstanceState(state:Bundle) { state.putInt("tab",tab); super.onSaveInstanceState(state) }
-    override fun onResume() { super.onResume(); hasSuperMonet=packageManager.getLaunchIntentForPackage(superMonet)!=null; hdr.update(true,false); reload() }
+    override fun onResume() {
+        super.onResume()
+        hasSuperMonet = packageManager.getLaunchIntentForPackage(superMonet) != null
+        hdr.applyPreferences()
+        applyRecentsPreference()
+        reload()
+        checkForUpdate(manual = false)
+    }
     override fun onStop() { hdr.stop(); super.onStop() }
     override fun onDestroy() {
         detailPage?.back?.dispose()
+        MonetSUSettings.getPreferences().unregisterOnSharedPreferenceChangeListener(iconPreferenceListener)
         MonetSU.removeBinderReceivedListener(connected)
         MonetSU.removeBinderDeadListener(disconnected)
         super.onDestroy()
@@ -182,12 +260,32 @@ class MainActivity : LocalizedActivity() {
     @Composable private fun Screen() {
         val detail = detailPage
         val lists = listOf(rememberLazyListState(), rememberLazyListState(), rememberLazyListState())
+        LaunchedEffect(tab, service) {
+            if (tab != 1 || service == null) return@LaunchedEffect
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    delay(2000)
+                    if (refreshJob?.isActive == true || updatingPermissions || !MonetSU.pingBinder()) continue
+                    val shown = clients
+                    val refreshed = withContext(Dispatchers.IO) {
+                        val permissions = shown.map { it.uid }.distinct().associateWith {
+                            runCatching { AuthorizationManager.status(it) }.getOrNull()
+                        }
+                        shown.map { it.copy(permission = permissions[it.uid] ?: it.permission) }
+                    }
+                    if (clients === shown && !updatingPermissions && refreshJob?.isActive != true) {
+                        clients = refreshed
+                        selection = selection?.intersect(refreshed.filter { it.granted }.map { it.uid }.toSet())
+                    }
+                }
+            }
+        }
         Box(Modifier.fillMaxSize()) {
             Box(if (detail == null) Modifier.fillMaxSize()
                 else Modifier.fillMaxSize().semantics { hideFromAccessibility() }) {
                 ScrollViewport(
                     dock = { backdrop, bottom ->
-                        Dock(tab, { tab = it }, backdrop, Modifier.align(Alignment.BottomCenter)
+                    Dock(tab, { tab = it; if (it != 1) selection = null }, backdrop, Modifier.align(Alignment.BottomCenter)
                             .padding(bottom = bottom + 12.dp).widthIn(max = 344.dp).fillMaxWidth(.84f))
                     }
                 ) { top, bottom ->
@@ -201,11 +299,26 @@ class MainActivity : LocalizedActivity() {
                                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Label(stringResource(listOf(R.string.app_name, R.string.ms_authorization, R.string.ms_settings)[page]),
-                                        34, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        34, weight = FontWeight.Bold, modifier = Modifier.weight(1f), lines = 1)
                                     if (page == 1) {
                                         val scene = canvasColor()
-                                        LiquidIconButton(rememberCanvasBackdrop { drawRect(scene) }, stringResource(R.string.ms_refresh),
-                                            isSystemInDarkTheme(), ::reload) { Glyph("refresh") }
+                                        val backdrop = rememberCanvasBackdrop { drawRect(scene) }
+                                        val dark = isSystemInDarkTheme()
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (service != null) {
+                                                val selecting = selection != null
+                                                LiquidIconButton(backdrop,
+                                                    stringResource(if (selecting) R.string.ms_close else R.string.ms_batch_select),
+                                                    dark, {
+                                                        if (selection != null) selection = null
+                                                        else if (!updatingPermissions) selection = emptySet()
+                                                    }
+                                                ) { Glyph(if (selecting) "close" else "filter", if (selecting) accent() else ink()) }
+                                            }
+                                            LiquidIconButton(backdrop, stringResource(R.string.ms_refresh), dark, ::reload) {
+                                                Glyph("refresh")
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -285,7 +398,10 @@ class MainActivity : LocalizedActivity() {
                 startActivity(Intent(this@MainActivity, AdbPairingTutorialActivity::class.java))
             }
             val action = if (serviceRunning) R.string.ms_restart else R.string.ms_start
-            Action(stringResource(action), Modifier.weight(1f), true) { openSheet(Sheet.WIRELESS) }
+            Action(stringResource(action), Modifier.weight(1f), true) {
+                if (configuredWirelessPort != null) launchWirelessStarter()
+                else openSheet(Sheet.WIRELESS)
+            }
         }
         if (!serviceRunning && offline != null) {
             Action(stringResource(R.string.ms_offline_start), Modifier.fillMaxWidth()) {
@@ -360,40 +476,143 @@ class MainActivity : LocalizedActivity() {
                 if(query.isNotEmpty()) Box(Modifier.clickable { query="" }) { Glyph("close",muted(),18) }
             }
         }
-        val list = clients.filter { it.name.contains(query,true)||it.pkg.contains(query,true) }
-        item { Label(if (loadFailed) stringResource(R.string.ms_load_failed) else stringResource(R.string.ms_authorization_summary, clients.count { it.granted }, clients.size),14,muted(),
-            modifier=Modifier.clickable { reload() }.padding(start=6.dp)) }
-        if(list.isEmpty() && !loadFailed) item { Label(stringResource(if (query.isBlank()) R.string.ms_clients_empty else R.string.ms_search_empty),16,muted(),modifier=Modifier.padding(8.dp)) }
+        item {
+            FilterOptions(AppFilter.entries, appFilter, { stringResource(it.label) }) { appFilter = it }
+        }
+        val list = clients.filter { appFilter.includes(it) && (it.name.contains(query,true) || it.pkg.contains(query,true)) }
+        val selected = selection
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Label(if (loadFailed) stringResource(R.string.ms_load_failed)
+                    else stringResource(R.string.ms_authorization_summary, clients.count { it.granted }, clients.size),
+                    14, muted(), modifier = Modifier.weight(1f).clickable { reload() })
+                if (!selected.isNullOrEmpty()) {
+                    Action(stringResource(R.string.ms_batch_revoke_count, selected.size), danger = true) {
+                        if (!updatingPermissions) openSheet(Sheet.BATCH_REVOKE)
+                    }
+                }
+            }
+        }
+        if (list.isEmpty() && !loadFailed) item {
+            Label(stringResource(if (query.isBlank() && appFilter == AppFilter.ALL) R.string.ms_clients_empty else R.string.ms_search_empty),
+                16, muted(), modifier = Modifier.padding(8.dp))
+        }
         items(list,key={"${it.uid}/${it.pkg}"}) { c ->
-            Row(Modifier.fillMaxWidth().background(paper(),cardShape).padding(16.dp),
+            val isSelected = selected?.contains(c.uid) == true
+            val row = Modifier.fillMaxWidth().clip(cardShape)
+                .background(if (isSelected) accent().copy(alpha = .12f) else paper())
+                .then(if (isSelected) Modifier else Modifier.hdrOptionFill(LocalGlassHdr.current))
+            Row((if (selected == null) row else row.toggleable(isSelected, enabled = c.granted, role = Role.Checkbox) { enabled ->
+                selection = selection?.let { if (enabled) it + c.uid else it - c.uid }
+            }).padding(16.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 if(c.icon!=null) Image(c.icon,null,Modifier.size(44.dp)) else Tile("app_grid",blue)
                 Column(Modifier.weight(1f)) {
                     Label(c.name,17,weight=FontWeight.Medium,lines=1)
                     Label(c.pkg,12,muted(),lines=2)
+                    if (c.permission == AppPermission.SESSION) Label(stringResource(R.string.ms_temporary_grant), 12, accent())
                     if(c.uid/100000!=0) Label(stringResource(R.string.ms_user_number, c.uid / 100000),12,accent())
                 }
-                Switch(c.granted,c.name) { enabled ->
+                if (selected != null) {
+                    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                        if (isSelected) Glyph("check", accent(), 20)
+                        else Box(Modifier.size(20.dp).border(1.5.dp, muted().copy(alpha = if (c.granted) 1f else .3f), CircleShape))
+                    }
+                } else Switch(c.granted,c.name) { enabled ->
+                    if (updatingPermissions) return@Switch
+                    updatingPermissions = true
                     lifecycleScope.launch {
                         try {
                             withContext(Dispatchers.IO) {
                                 AuthorizationManager.setGranted(c.uid,enabled)
                             }
-                        } catch(e:Exception) { toast(getString(R.string.ms_permission_update_failed)) }
-                        reload()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            toast(getString(R.string.ms_permission_update_failed))
+                        } finally {
+                            updatingPermissions = false
+                            reload()
+                        }
                     }
                 }
             }
         }
     }
 
+    private fun revokeSelection() {
+        val uids = selection.orEmpty()
+        val binder = MonetSU.getBinder() ?: return
+        val targets = clients.filter { it.uid in uids }.groupBy { it.uid }
+            .mapValues { (_, sameUid) -> sameUid.map { it.pkg }.toSet() }
+        if (targets.isEmpty() || updatingPermissions) return
+        selection = null
+        dismissSheet()
+        updatingPermissions = true
+        lifecycleScope.launch {
+            try {
+                val revoked = withContext(Dispatchers.IO) {
+                    AuthorizationManager.revokeSelected(binder, targets)
+                }
+                toast(getString(R.string.ms_batch_revoke_result, revoked, targets.size))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                toast(getString(R.string.ms_permission_update_failed))
+            } finally {
+                updatingPermissions = false
+                reload()
+            }
+        }
+    }
+
+    private fun applyRecentsPreference() {
+        val exclude = MonetSUSettings.getPreferences().getBoolean(MonetSUSettings.HIDE_FROM_RECENTS, false)
+        getSystemService(ActivityManager::class.java).appTasks.firstOrNull { task ->
+            runCatching { task.taskInfo.taskId == taskId }.getOrDefault(false)
+        }?.let { task -> runCatching { task.setExcludeFromRecents(exclude) } }
+    }
+
+    private fun checkForUpdate(manual: Boolean) {
+        if (checkingUpdate || (!manual && !autoUpdates)) return
+        val prefs = MonetSUSettings.getPreferences()
+        val channel = updateChannel
+        val checkedKey = "update_last_checked_${channel.name}"
+        val now = System.currentTimeMillis()
+        if (!manual && now - prefs.getLong(checkedKey, 0L) in 0 until UpdateFeed.DAY_MS) return
+        checkingUpdate = true
+        updateJob = lifecycleScope.launch {
+            try {
+                val release = withContext(Dispatchers.IO) { UpdateFeed.check(channel, BuildConfig.VERSION_NAME) }
+                if (channel != updateChannel || (!manual && !autoUpdates)) return@launch
+                prefs.edit().putLong(checkedKey, System.currentTimeMillis()).apply()
+                availableUpdate = release?.takeIf { it.newer }
+                if (availableUpdate != null) {
+                    if (detailPage == null && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) openSheet(Sheet.UPDATES)
+                } else if (manual) toast(getString(R.string.ms_update_latest))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (manual) toast(getString(R.string.ms_update_error))
+            } finally {
+                if (channel == updateChannel) checkingUpdate = false
+            }
+        }
+    }
+
     @Composable private fun Preferences() {
-        var auto by remember { mutableStateOf(BootStartupJob.isEnabled(this)) }
         var recovery by remember { mutableStateOf(ServiceRecovery.isEnabled()) }
         var offline by remember { mutableStateOf(OfflineAccess.isEnabled()) }
+        var guard by remember { mutableStateOf(ServiceRecovery.isGuardEnabled()) }
         Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Block {
                 Line(stringResource(R.string.ms_appearance), stringResource(appearance.label)) { openSheet(Sheet.APPEARANCE) }
+                Rule()
+                Line(stringResource(R.string.ms_app_icon), stringResource(iconStyle.label)) { openSheet(Sheet.APP_ICON) }
                 Rule()
                 val language = AppLanguage.current(this@MainActivity)
                 Line(stringResource(R.string.ms_language), language.displayName(stringResource(R.string.ms_follow_system))) {
@@ -401,16 +620,17 @@ class MainActivity : LocalizedActivity() {
                 }
             }
             Block {
-                Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,
-                    horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Label(stringResource(R.string.ms_autostart),17,weight=FontWeight.Medium)
-                        Label(stringResource(R.string.ms_autostart_hint),13,muted())
-                    }
-                    Switch(auto, stringResource(R.string.ms_autostart)) { enabled ->
-                        BootStartupJob.setEnabled(this@MainActivity, enabled)
-                        auto = enabled
-                    }
+                PreferenceFlag(MonetSUSettings.GLASS_HDR_HIGHLIGHTS, true, R.string.ms_hdr_glass, R.string.ms_hdr_glass_hint, hdr::applyPreferences)
+                Rule()
+                PreferenceFlag(MonetSUSettings.HDR_OPTION_BACKGROUNDS, false, R.string.ms_hdr_options, R.string.ms_hdr_options_hint, hdr::applyPreferences)
+                if (!hdr.supported()) {
+                    Label(stringResource(R.string.ms_hdr_unavailable), 13, muted(),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+                }
+            }
+            Block {
+                Line(stringResource(R.string.ms_boot_modes), stringResource(bootMode.label)) {
+                    openSheet(Sheet.BOOT_MODE)
                 }
                 Rule()
                 Row(
@@ -443,6 +663,34 @@ class MainActivity : LocalizedActivity() {
                 Line(stringResource(R.string.ms_developer_options),stringResource(R.string.ms_developer_hint)) { developerOptions() }
             }
             Block {
+                PreferenceFlag(MonetSUSettings.ROOT_DROP_TO_SHELL, false, R.string.ms_root_drop, R.string.ms_root_drop_hint)
+                Rule()
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Label(stringResource(R.string.ms_process_guard), 17, weight = FontWeight.Medium)
+                        Label(stringResource(R.string.ms_process_guard_hint), 13, muted())
+                    }
+                    Switch(guard, stringResource(R.string.ms_process_guard)) { enabled ->
+                        ServiceRecovery.setGuardEnabled(enabled)
+                        guard = enabled
+                    }
+                }
+                Rule()
+                PreferenceFlag(MonetSUSettings.HIDE_FROM_RECENTS, false, R.string.ms_hide_recents,
+                    R.string.ms_hide_recents_hint, ::applyRecentsPreference)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Rule()
+                    Line(
+                        stringResource(R.string.ms_wireless_port),
+                        configuredWirelessPort?.toString() ?: stringResource(R.string.ms_wireless_port_auto),
+                    ) { openSheet(Sheet.WIRELESS_PORT) }
+                }
+            }
+            Block {
                 Row(
                     Modifier.fillMaxWidth().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -461,9 +709,38 @@ class MainActivity : LocalizedActivity() {
                 }
             }
             Block {
+                Line(stringResource(R.string.ms_update_title), updateChannel.label) { openSheet(Sheet.UPDATES) }
+                Rule()
                 Line(stringResource(R.string.ms_about),BuildConfig.VERSION_NAME) { openSheet(Sheet.ABOUT) }
                 Rule()
                 Line(stringResource(R.string.ms_licenses)) { openSheet(Sheet.LICENSES) }
+            }
+        }
+    }
+
+    @Composable
+    private fun PreferenceFlag(
+        key: String,
+        defaultValue: Boolean,
+        @StringRes title: Int,
+        @StringRes hint: Int,
+        onChanged: () -> Unit = {},
+    ) {
+        val preferences = MonetSUSettings.getPreferences()
+        var enabled by remember(key) { mutableStateOf(preferences.getBoolean(key, defaultValue)) }
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Label(stringResource(title), 17, weight = FontWeight.Medium)
+                Label(stringResource(hint), 13, muted())
+            }
+            Switch(enabled, stringResource(title)) { value ->
+                preferences.edit().putBoolean(key, value).apply()
+                enabled = value
+                onChanged()
             }
         }
     }
@@ -493,18 +770,26 @@ class MainActivity : LocalizedActivity() {
     }
 
     private fun openSheet(sheet: Sheet, document: String? = null) {
+        val replacesDialog = detailPage != null
         detailPage?.back?.dispose()
         // Register as soon as the dialog opens, including a swipe before its first frame.
-        val back = BackMotion {
+        val back = BackMotion(animateEntrance = true) {
             if (document == null) dismissSheet() else openSheet(sheet)
         }
-        detailPage = DetailPage(sheet, document, back)
+        detailPage = DetailPage(sheet, document, replacesDialog, back)
         onBackPressedDispatcher.addCallback(this, back)
     }
 
     private fun dismissSheet() {
         detailPage?.back?.dispose()
         detailPage = null
+    }
+
+    private fun launchWirelessStarter(port: Int? = null) {
+        dismissSheet()
+        startActivity(Intent(this, StarterActivity::class.java)
+            .putExtra(StarterActivity.EXTRA_IS_ROOT, false)
+            .apply { if (port != null) putExtra(StarterActivity.EXTRA_PORT, port) })
     }
 
     private fun developerOptions() {
@@ -516,6 +801,7 @@ class MainActivity : LocalizedActivity() {
         val current = page.sheet
         val document = page.document
         val detailBack = page.back
+        LaunchedEffect(detailBack) { detailBack.enter() }
         val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl
         val close = { detailBack.close(if (rtl) -1f else 1f) }
         val surface = paper()
@@ -524,7 +810,8 @@ class MainActivity : LocalizedActivity() {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.matchParentSize()
                 .drawBehind {
-                    val opacity = if (document != null) .32f else .32f * (1f - detailBack.progress)
+                    val dim = if (page.replacesDialog) 1f else detailBack.entrance
+                    val opacity = .32f * dim * if (document != null) 1f else (1f - detailBack.progress)
                     drawRect(Color.Black, alpha = opacity)
                 }
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = close)
@@ -533,14 +820,15 @@ class MainActivity : LocalizedActivity() {
                 Modifier.align(Alignment.Center).systemBarsPadding().imePadding().padding(24.dp)
                     .widthIn(max = 480.dp).fillMaxWidth().graphicsLayer {
                         val progress = detailBack.progress
+                        applyDialogEntrance(detailBack.entrance)
                         translationX = 22.dp.toPx() * detailBack.offset
-                        scaleX = 1f - .08f * progress
+                        scaleX *= 1f - .08f * progress
                         scaleY = scaleX
-                        alpha = 1f - ((progress - .65f) / .35f).coerceIn(0f, 1f)
+                        alpha *= 1f - ((progress - .65f) / .35f).coerceIn(0f, 1f)
                         shape = cardShape
                         clip = true
                         compositingStrategy = CompositingStrategy.Offscreen
-                    }.background(surface)
+                    }.background(surface).hdrOptionFill(hdr)
                     .pointerInput(Unit) {
                         awaitPointerEventScope { while (true) awaitPointerEvent() }
                     }
@@ -551,6 +839,65 @@ class MainActivity : LocalizedActivity() {
                 ) {
                     Label(document ?: stringResource(current.title), 22, weight = FontWeight.Bold)
                     when(current) {
+                        Sheet.UPDATES -> {
+                            Label(stringResource(R.string.ms_update_channel), 15, muted())
+                            FilterOptions(UpdateChannel.entries, updateChannel, { it.label }) { channel ->
+                                if (channel != updateChannel) {
+                                    updateJob?.cancel()
+                                    checkingUpdate = false
+                                    availableUpdate = null
+                                    updateChannel = channel
+                                    MonetSUSettings.getPreferences().edit().putString(UpdateFeed.CHANNEL, channel.name).apply()
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Label(stringResource(R.string.ms_update_auto), modifier = Modifier.weight(1f))
+                                Switch(autoUpdates, stringResource(R.string.ms_update_auto)) { enabled ->
+                                    autoUpdates = enabled
+                                    MonetSUSettings.getPreferences().edit().putBoolean(UpdateFeed.AUTO, enabled).apply()
+                                }
+                            }
+                            Action(stringResource(if (checkingUpdate) R.string.ms_update_checking else R.string.ms_update_check),
+                                Modifier.fillMaxWidth(), primary = true) { checkForUpdate(manual = true) }
+                            availableUpdate?.let { release ->
+                                Label(stringResource(R.string.ms_update_available, release.version), weight = FontWeight.Bold)
+                                if (release.notes.isNotBlank()) Label(release.notes, 14, muted())
+                                Action(stringResource(R.string.ms_update_open), Modifier.fillMaxWidth()) {
+                                    val uri = android.net.Uri.parse("${updateChannel.releases}/tag/${release.tag}")
+                                    openWebLink(uri, getString(R.string.ms_update_open))
+                                    dismissSheet()
+                                }
+                            }
+                        }
+                        Sheet.APP_ICON -> {
+                            ChoiceOptions(LauncherIconStyle.entries, iconStyle, { stringResource(it.label) }) { style ->
+                                try {
+                                    if (style == LauncherIconStyle.CUSTOM) {
+                                        if (LauncherIcons.canCustomize(this@MainActivity)) {
+                                            dismissSheet()
+                                            pickIcon.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                        } else toast(getString(R.string.ms_app_icon_unsupported))
+                                    } else {
+                                        LauncherIcons.setBuiltIn(this@MainActivity, style)
+                                        dismissSheet()
+                                    }
+                                } catch (_: Exception) {
+                                    toast(getString(R.string.ms_app_icon_error))
+                                }
+                            }
+                            Label(stringResource(R.string.ms_app_icon_custom_hint), 15, muted())
+                        }
+                        Sheet.BOOT_MODE -> {
+                            ChoiceOptions(BootMode.entries, bootMode, { stringResource(it.label) }) { mode ->
+                                BootStartupJob.setMode(this@MainActivity, mode)
+                                bootMode = mode
+                            }
+                            Label(stringResource(bootMode.hint), 15, muted())
+                        }
+                        Sheet.BATCH_REVOKE -> {
+                            Label(stringResource(R.string.ms_batch_revoke_hint, selection.orEmpty().size), 15, muted())
+                            Action(stringResource(R.string.ms_batch_revoke), Modifier.fillMaxWidth(), danger = true, click = ::revokeSelection)
+                        }
                         Sheet.APPEARANCE -> ChoiceOptions(
                             Appearance.entries, appearance,
                             label = { stringResource(it.label) }
@@ -598,6 +945,43 @@ class MainActivity : LocalizedActivity() {
                             Rule()
                             Block { ComputerAndRoot() }
                         }
+                        Sheet.WIRELESS_PORT -> {
+                            var input by remember(page) { mutableStateOf(configuredWirelessPort?.toString().orEmpty()) }
+                            var invalid by remember(page) { mutableStateOf(false) }
+                            Label(stringResource(R.string.ms_wireless_port_hint), 15, muted())
+                            val portLabel = stringResource(R.string.dialog_adb_port)
+                            Label(portLabel, 15)
+                            BasicTextField(
+                                value = input,
+                                onValueChange = { value ->
+                                    input = value.mapNotNull(Char::digitToIntOrNull).joinToString("")
+                                    invalid = false
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(canvasColor(), RoundedCornerShape(12.dp))
+                                    .semantics { contentDescription = portLabel }
+                                    .padding(14.dp),
+                                singleLine = true,
+                                textStyle = TextStyle(color = ink(), fontSize = 17.sp),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                cursorBrush = SolidColor(accent()),
+                            )
+                            if (invalid) Label(stringResource(R.string.dialog_adb_invalid_port), 14, ink())
+                            Action(stringResource(R.string.ms_wireless_port_save), Modifier.fillMaxWidth(), primary = true) {
+                                val port = input.toIntOrNull()?.takeIf { it in 1..65535 }
+                                if (port == null) invalid = true
+                                else {
+                                    MonetSUSettings.setWirelessPort(port)
+                                    configuredWirelessPort = port
+                                    dismissSheet()
+                                }
+                            }
+                            Action(stringResource(R.string.ms_wireless_port_auto), Modifier.fillMaxWidth()) {
+                                MonetSUSettings.setWirelessPort(0)
+                                configuredWirelessPort = null
+                                dismissSheet()
+                            }
+                        }
                         Sheet.WIRELESS -> {
                             var discoveryAttempt by remember { mutableIntStateOf(0) }
                             var timedOut by remember(discoveryAttempt) { mutableStateOf(false) }
@@ -613,10 +997,7 @@ class MainActivity : LocalizedActivity() {
                                     val scan = AdbMdns(this@MainActivity, AdbMdns.TLS_CONNECT) { port ->
                                         runOnUiThread {
                                             if (detailPage === page && !detailBack.isClosing && port in 1..65535) {
-                                                dismissSheet()
-                                                startActivity(Intent(this@MainActivity, StarterActivity::class.java)
-                                                    .putExtra(StarterActivity.EXTRA_IS_ROOT, false)
-                                                    .putExtra(StarterActivity.EXTRA_PORT, port))
+                                                launchWirelessStarter(port)
                                             }
                                         }
                                     }

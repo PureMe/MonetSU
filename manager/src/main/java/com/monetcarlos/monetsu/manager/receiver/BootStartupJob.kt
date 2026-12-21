@@ -10,12 +10,15 @@ import android.content.pm.PackageManager
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.PersistableBundle
+import androidx.annotation.StringRes
 import com.monetcarlos.monetsu.MonetSU
 import com.monetcarlos.monetsu.manager.MonetSUSettings
+import com.monetcarlos.monetsu.manager.R
 import com.monetcarlos.monetsu.manager.adb.PairingStatus
 import com.monetcarlos.monetsu.manager.diagnostics.StartupJournal
 import com.monetcarlos.monetsu.manager.diagnostics.StartupJournal.Event
 import com.monetcarlos.monetsu.manager.starter.ServiceRecovery
+import com.monetcarlos.monetsu.manager.starter.OfflineAccess
 import com.monetcarlos.monetsu.manager.starter.ServiceStartup
 import com.monetcarlos.monetsu.manager.starter.StartException
 import com.monetcarlos.monetsu.manager.starter.StartMode
@@ -29,16 +32,32 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 
+internal enum class BootMode(@param:StringRes val label: Int, @param:StringRes val hint: Int) {
+    OFF(R.string.ms_boot_off, R.string.ms_boot_off_hint),
+    BROADCAST(R.string.ms_boot_broadcast, R.string.ms_autostart_hint),
+    WARMUP(R.string.ms_boot_warmup, R.string.ms_boot_warmup_hint),
+    ROOT(R.string.ms_root_start, R.string.ms_boot_root_hint);
+
+    fun transport(): StartMode? = when (this) {
+        OFF -> null
+        BROADCAST -> StartMode.last()
+        WARMUP -> StartMode.WIRELESS
+        ROOT -> StartMode.ROOT
+    }
+}
+
 class BootStartupJob : JobService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var work: Job? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
         val mode = StartMode.entries.firstOrNull { it.name == params.extras.getString(MODE) } ?: return false
-        if (!allowed() || MonetSU.pingBinder()) return false
+        val bootMode = BootMode.entries.firstOrNull { it.name == params.extras.getString(BOOT_MODE) } ?: BootMode.BROADCAST
+        if (!allowed(bootMode) || MonetSU.pingBinder()) return false
         work = scope.launch {
             val retry = try {
-                ServiceStartup.start(mode, StartSource.BOOT, network = params.network, allowed = ::allowed)
+                ServiceStartup.start(mode, StartSource.BOOT, network = params.network,
+                    allowed = { allowed(bootMode) }, prepareOnly = bootMode == BootMode.WARMUP)
                 false
             } catch (cancelled: CancellationException) {
                 if (!isActive) return@launch
@@ -46,7 +65,7 @@ class BootStartupJob : JobService() {
             } catch (failure: StartException) {
                 val count = MonetSUSettings.getPreferences().getInt(ATTEMPTS, 0) + 1
                 MonetSUSettings.getPreferences().edit().putInt(ATTEMPTS, count).apply()
-                failure.reason.retryable && count < MAX_ATTEMPTS && allowed()
+                failure.reason.retryable && count < MAX_ATTEMPTS && allowed(bootMode)
             }
             // If Android stopped the job, its callback owns the reschedule decision.
             jobFinished(params, retry)
@@ -56,7 +75,8 @@ class BootStartupJob : JobService() {
 
     override fun onStopJob(params: JobParameters): Boolean {
         work?.cancel()
-        return allowed() && !MonetSU.pingBinder()
+        val bootMode = BootMode.entries.firstOrNull { it.name == params.extras.getString(BOOT_MODE) } ?: BootMode.BROADCAST
+        return allowed(bootMode) && !MonetSU.pingBinder()
     }
 
     override fun onDestroy() {
@@ -64,42 +84,56 @@ class BootStartupJob : JobService() {
         super.onDestroy()
     }
 
-    private fun allowed() = isEnabled(this) && ServiceRecovery.automaticAllowed()
+    private fun allowed(mode: BootMode) = mode != BootMode.OFF && currentMode(this) == mode &&
+        (mode != BootMode.WARMUP || OfflineAccess.isEnabled()) && ServiceRecovery.automaticAllowed()
 
     companion object {
         private const val ID = 0x4d5355
         private const val MODE = "mode"
+        private const val BOOT_MODE = "startup_boot_mode"
         private const val LAST_BOOT = "startup_last_boot_job"
         private const val ATTEMPTS = "startup_boot_attempt_count"
         private const val MAX_ATTEMPTS = 3
 
-        fun isEnabled(context: Context): Boolean =
-            context.packageManager.getComponentEnabledSetting(receiver(context)) ==
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        internal fun currentMode(context: Context): BootMode {
+            val legacy = if (context.packageManager.getComponentEnabledSetting(receiver(context)) ==
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED) BootMode.BROADCAST else BootMode.OFF
+            val stored = MonetSUSettings.getPreferences().getString(BOOT_MODE, null)
+            return BootMode.entries.firstOrNull { it.name == stored } ?: legacy
+        }
 
-        fun setEnabled(context: Context, enabled: Boolean) {
-            val state = if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        internal fun setMode(context: Context, mode: BootMode) {
+            if (currentMode(context) == mode) return
+            val state = if (mode != BootMode.OFF) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                 else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            MonetSUSettings.getPreferences().edit().putString(BOOT_MODE, mode.name).apply()
             context.packageManager.setComponentEnabledSetting(receiver(context), state, PackageManager.DONT_KILL_APP)
-            if (!enabled) cancel(context)
+            cancel(context)
         }
 
         fun cancel(context: Context) {
             context.getSystemService(JobScheduler::class.java).cancel(ID)
         }
 
-        internal fun schedule(context: Context, mode: StartMode) {
-            if (!isEnabled(context)) return
+        internal fun schedule(context: Context, bootMode: BootMode, mode: StartMode) {
+            if (currentMode(context) != bootMode) return
             val prefs = MonetSUSettings.getPreferences()
             val boot = ServiceRecovery.bootNumber()
             if (prefs.getInt(LAST_BOOT, -1) == boot) return
+            if (bootMode == BootMode.WARMUP && !OfflineAccess.isEnabled()) {
+                StartupJournal.record(Event.FAILED, "BOOT / OFFLINE_UNAVAILABLE")
+                return
+            }
             if (mode == StartMode.WIRELESS && !PairingStatus.isPaired()) {
                 StartupJournal.record(Event.FAILED, "BOOT / PAIR_REQUIRED")
                 return
             }
 
             val builder = JobInfo.Builder(ID, ComponentName(context, BootStartupJob::class.java))
-                .setExtras(PersistableBundle().apply { putString(MODE, mode.name) })
+                .setExtras(PersistableBundle().apply {
+                    putString(MODE, mode.name)
+                    putString(BOOT_MODE, bootMode.name)
+                })
                 .setBackoffCriteria(20_000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
             if (mode == StartMode.WIRELESS) {
                 builder.setRequiredNetwork(NetworkRequest.Builder()

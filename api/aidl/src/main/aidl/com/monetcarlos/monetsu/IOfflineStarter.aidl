@@ -6,4 +6,5 @@ interface IOfflineStarter {
 
     boolean startMonetSU();
     oneway void disable();
+    void watchService(IBinder service);
 }

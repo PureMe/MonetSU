@@ -50,7 +50,8 @@ class RequestPermissionActivity : LocalizedActivity() {
             setContentView(ComposeView(this@RequestPermissionActivity).apply {
                 filterTouchesWhenObscured = true
                 setContent {
-                    Block {
+                    val entrance = rememberDialogEntrance()
+                    Block(Modifier.padding(vertical = 12.dp).dialogEntrance(entrance)) {
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                             verticalArrangement=Arrangement.spacedBy(12.dp)) {
                             Label("MonetSU",15,accent(),FontWeight.SemiBold)
