@@ -16,7 +16,6 @@
     <string name="ms_autostart">Start on boot</string>
     <string name="ms_autostart_hint">Tries Root or wireless debugging, subject to system restrictions.</string>
     <string name="ms_back">Back</string>
-    <string name="ms_choose_start">Choose a startup method below.</string>
     <string name="ms_clients_empty">No compatible apps found.</string>
     <string name="ms_close">Close</string>
     <string name="ms_command_copied">Command copied</string>
@@ -119,6 +118,18 @@
     <string name="ms_crash_empty">No MonetSU crashes recorded.</string>
     <string name="ms_log_export">Export log</string>
     <string name="ms_log_share">Share log</string>
-    <string name="ms_crash_exported">Crash log exported.</string>
     <string name="ms_log_action_failed">Could not export or share the log.</string>
+    <string name="ms_app_version">App version · %1$s</string>
+    <string name="ms_service_mode_idle">MonetSU mode · Inactive</string>
+    <string name="ms_service_mode_last">Last MonetSU mode · %1$s</string>
+    <string name="ms_signature_safe">Signing status: safe</string>
+    <string name="ms_signature_third_party">Signed by a third party. Use with caution.</string>
+    <string name="ms_log_exported">Log exported.</string>
+    <string name="ms_logs_cleared">Logs cleared.</string>
+    <string name="ms_clear_logs">Clear logs</string>
+    <string name="ms_clear_logs_title">Clear the current logs?</string>
+    <string name="ms_clear_logs_detail">This clears the logs stored in MonetSU. Export a copy first if you need it.</string>
+    <string name="ms_log_clear_failed">Could not clear all logs. Try again.</string>
+    <string name="ms_start_methods">Startup methods</string>
+    <string name="ms_start_methods_detail">Wireless debugging, computer ADB, or Root</string>
 </resources>

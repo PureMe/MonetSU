@@ -11,4 +11,5 @@ public class ServerConstants {
 
     public static final int BINDER_TRANSACTION_getApplications = 10001;
     public static final int BINDER_TRANSACTION_RUNTIME_LOG = 10002;
+    public static final int BINDER_TRANSACTION_CLEAR_RUNTIME_LOG = 10003;
 }

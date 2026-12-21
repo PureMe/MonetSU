@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -21,24 +20,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-class CrashLogActivity : LocalizedActivity() {
+class CrashLogActivity : LogExportActivity() {
     private var crash by mutableStateOf<String?>(null)
     private var loading by mutableStateOf(true)
 
-    private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri == null) return@registerForActivityResult
-        lifecycleScope.launch {
-            val success = withContext(Dispatchers.IO) {
-                runCatching {
-                    val selectedReport = crash ?: CrashJournal.latest(this@CrashLogActivity)
-                    requireNotNull(contentResolver.openOutputStream(uri, "wt")).use { output ->
-                        output.write(requireNotNull(selectedReport).toByteArray(Charsets.UTF_8))
-                    }
-                }.isSuccess
-            }
-            Toast.makeText(this@CrashLogActivity, if (success) R.string.ms_crash_exported else R.string.ms_log_action_failed, Toast.LENGTH_SHORT).show()
-        }
-    }
+    private var showClearConfirmation by mutableStateOf(false)
+    private var clearing by mutableStateOf(false)
+    private var sharing by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,15 +41,21 @@ class CrashLogActivity : LocalizedActivity() {
                             Label(stringResource(message), 15, muted())
                         } else {
                             Action(stringResource(R.string.ms_log_export), Modifier.fillMaxWidth(), true) {
-                                export.launch("MonetSU-crash-log.txt")
+                                if (!clearing) exportLog("MonetSU-crash-log.txt", report)
                             }
                             Action(stringResource(R.string.ms_log_share), Modifier.fillMaxWidth()) {
-                                share(report)
+                                if (!clearing) share(report)
+                            }
+                            Action(stringResource(R.string.ms_clear_logs), Modifier.fillMaxWidth()) {
+                                if (!clearing && !sharing) showClearConfirmation = true
                             }
                             Label(report, 13)
                         }
                     }
                 }
+            }
+            if (showClearConfirmation) {
+                ClearLogDialog({ showClearConfirmation = false }, ::clear)
             }
         } })
         lifecycleScope.launch {
@@ -70,7 +64,26 @@ class CrashLogActivity : LocalizedActivity() {
         }
     }
 
+    private fun clear() {
+        if (clearing || sharing) return
+        clearing = true
+        lifecycleScope.launch {
+            val success = withContext(Dispatchers.IO) {
+                runCatching { CrashJournal.clear(this@CrashLogActivity) }.getOrDefault(false)
+            }
+            if (success) crash = null
+            clearing = false
+            Toast.makeText(
+                this@CrashLogActivity,
+                if (success) R.string.ms_logs_cleared else R.string.ms_log_clear_failed,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     private fun share(report: String) {
+        if (sharing || clearing) return
+        sharing = true
         lifecycleScope.launch {
             val uri = withContext(Dispatchers.IO) {
                 runCatching {
@@ -91,6 +104,7 @@ class CrashLogActivity : LocalizedActivity() {
                 }
                 startActivity(Intent.createChooser(share, getString(R.string.ms_log_share)))
             }.isSuccess
+            sharing = false
             if (!sent) Toast.makeText(this@CrashLogActivity, R.string.ms_log_action_failed, Toast.LENGTH_SHORT).show()
         }
     }

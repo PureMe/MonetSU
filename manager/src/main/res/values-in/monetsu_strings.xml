@@ -16,7 +16,6 @@
     <string name="ms_autostart">Mulai saat boot</string>
     <string name="ms_autostart_hint">Mencoba Root atau debugging nirkabel, sesuai batasan sistem.</string>
     <string name="ms_back">Kembali</string>
-    <string name="ms_choose_start">Pilih metode mulai di bawah.</string>
     <string name="ms_clients_empty">Tidak ada aplikasi yang kompatibel.</string>
     <string name="ms_close">Tutup</string>
     <string name="ms_command_copied">Perintah disalin</string>
@@ -119,6 +118,18 @@
     <string name="ms_crash_empty">Belum ada kerusakan MonetSU yang dicatat.</string>
     <string name="ms_log_export">Ekspor log</string>
     <string name="ms_log_share">Bagikan log</string>
-    <string name="ms_crash_exported">Log kerusakan diekspor.</string>
     <string name="ms_log_action_failed">Log tidak dapat diekspor atau dibagikan.</string>
+    <string name="ms_app_version">Versi aplikasi · %1$s</string>
+    <string name="ms_service_mode_idle">Mode MonetSU · Tidak aktif</string>
+    <string name="ms_service_mode_last">Mode MonetSU terakhir · %1$s</string>
+    <string name="ms_signature_safe">Status tanda tangan aman</string>
+    <string name="ms_signature_third_party">Ditandatangani pihak ketiga. Gunakan dengan hati-hati.</string>
+    <string name="ms_log_exported">Log telah diekspor.</string>
+    <string name="ms_logs_cleared">Log telah dihapus.</string>
+    <string name="ms_clear_logs">Hapus log</string>
+    <string name="ms_clear_logs_title">Hapus log saat ini?</string>
+    <string name="ms_clear_logs_detail">Tindakan ini menghapus log di MonetSU. Ekspor salinan terlebih dahulu jika diperlukan.</string>
+    <string name="ms_log_clear_failed">Tidak semua log dapat dihapus. Coba lagi.</string>
+    <string name="ms_start_methods">Metode mulai</string>
+    <string name="ms_start_methods_detail">Debugging nirkabel, ADB komputer, atau Root</string>
 </resources>

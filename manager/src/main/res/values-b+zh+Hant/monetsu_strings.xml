@@ -16,7 +16,6 @@
     <string name="ms_autostart">開機自動啟動</string>
     <string name="ms_autostart_hint">嘗試 Root 或無線偵錯，受系統限制</string>
     <string name="ms_back">返回</string>
-    <string name="ms_choose_start">選擇下方任一方式啟動</string>
     <string name="ms_clients_empty">尚未發現相容的應用程式</string>
     <string name="ms_close">關閉</string>
     <string name="ms_command_copied">已複製指令</string>
@@ -119,6 +118,18 @@
     <string name="ms_crash_empty">目前沒有 MonetSU 當機記錄。</string>
     <string name="ms_log_export">匯出記錄</string>
     <string name="ms_log_share">分享記錄</string>
-    <string name="ms_crash_exported">已匯出當機記錄。</string>
     <string name="ms_log_action_failed">無法匯出或分享記錄。</string>
+    <string name="ms_app_version">軟體版本 · %1$s</string>
+    <string name="ms_service_mode_idle">MonetSU 模式 · 未啟動</string>
+    <string name="ms_service_mode_last">MonetSU 上次模式 · %1$s</string>
+    <string name="ms_signature_safe">目前的簽章狀態安全</string>
+    <string name="ms_signature_third_party">目前使用第三方簽章，請留意安全性</string>
+    <string name="ms_log_exported">已匯出記錄。</string>
+    <string name="ms_logs_cleared">已清除記錄。</string>
+    <string name="ms_clear_logs">清除記錄</string>
+    <string name="ms_clear_logs_title">清除目前的記錄？</string>
+    <string name="ms_clear_logs_detail">這會清除 MonetSU 內儲存的記錄。如需保留，請先匯出。</string>
+    <string name="ms_log_clear_failed">未能清除所有記錄，請再試一次。</string>
+    <string name="ms_start_methods">啟動方式</string>
+    <string name="ms_start_methods_detail">無線偵錯、電腦 ADB 或 Root</string>
 </resources>

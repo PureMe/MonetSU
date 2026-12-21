@@ -16,7 +16,6 @@
     <string name="ms_autostart">التشغيل عند الإقلاع</string>
     <string name="ms_autostart_hint">يحاول استخدام Root أو التصحيح اللاسلكي حسب قيود النظام.</string>
     <string name="ms_back">رجوع</string>
-    <string name="ms_choose_start">اختر إحدى طرق التشغيل أدناه.</string>
     <string name="ms_clients_empty">لم يُعثر على تطبيقات متوافقة.</string>
     <string name="ms_close">إغلاق</string>
     <string name="ms_command_copied">تم نسخ الأمر</string>
@@ -119,6 +118,18 @@
     <string name="ms_crash_empty">لا توجد أعطال مسجلة لتطبيق MonetSU.</string>
     <string name="ms_log_export">تصدير السجل</string>
     <string name="ms_log_share">مشاركة السجل</string>
-    <string name="ms_crash_exported">تم تصدير سجل الأعطال.</string>
     <string name="ms_log_action_failed">تعذّر تصدير السجل أو مشاركته.</string>
+    <string name="ms_app_version">إصدار التطبيق · %1$s</string>
+    <string name="ms_service_mode_idle">وضع MonetSU · غير نشط</string>
+    <string name="ms_service_mode_last">آخر وضع لـ MonetSU · %1$s</string>
+    <string name="ms_signature_safe">حالة التوقيع آمنة</string>
+    <string name="ms_signature_third_party">التطبيق موقّع من جهة خارجية. استخدمه بحذر.</string>
+    <string name="ms_log_exported">تم تصدير السجل.</string>
+    <string name="ms_logs_cleared">تم مسح السجلات.</string>
+    <string name="ms_clear_logs">مسح السجلات</string>
+    <string name="ms_clear_logs_title">هل تريد مسح السجلات الحالية؟</string>
+    <string name="ms_clear_logs_detail">سيؤدي هذا إلى مسح السجلات المحفوظة في MonetSU. صدّر نسخة أولًا إذا احتجت إليها.</string>
+    <string name="ms_log_clear_failed">تعذّر مسح جميع السجلات. حاول مجددًا.</string>
+    <string name="ms_start_methods">طرق التشغيل</string>
+    <string name="ms_start_methods_detail">التصحيح اللاسلكي أو ADB عبر الكمبيوتر أو Root</string>
 </resources>

@@ -15,6 +15,7 @@ import java.util.IdentityHashMap
 internal object CrashJournal {
     private const val CRASH_FILE = "monetsu-last-crash.txt"
     private const val MAX_CHARS = 32_768
+    private const val CLEARED_THROUGH = "crashes_cleared_through"
 
     private data class Report(val timestamp: Long, val pid: Int, val text: String)
 
@@ -63,7 +64,17 @@ internal object CrashJournal {
     }
 
     @Synchronized
+    fun clear(context: Context): Boolean {
+        val cutoff = System.currentTimeMillis()
+        if (!preferences(context).edit().putLong(CLEARED_THROUGH, cutoff).commit()) return false
+        journal(context).delete()
+        File(context.cacheDir, "crash-shares").listFiles()?.forEach { it.delete() }
+        return true
+    }
+
+    @Synchronized
     fun latest(context: Context): String? {
+        val cutoff = preferences(context).getLong(CLEARED_THROUGH, 0)
         val stored = runCatching {
             journal(context).openRead().bufferedReader().use { reader ->
                 val metadata = reader.readLine()?.split(' ') ?: return@use null
@@ -71,13 +82,15 @@ internal object CrashJournal {
                 val pid = metadata.getOrNull(1)?.toIntOrNull() ?: return@use null
                 Report(timestamp, pid, reader.readText().take(MAX_CHARS))
             }
-        }.getOrNull()
+        }.getOrNull()?.takeIf { it.timestamp > cutoff }
         val recent = runCatching {
             context.getSystemService(ActivityManager::class.java)
                 .getHistoricalProcessExitReasons(context.packageName, 0, 12)
                 .firstOrNull {
-                    it.reason == ApplicationExitInfo.REASON_CRASH ||
-                        it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+                    it.timestamp > cutoff && (
+                        it.reason == ApplicationExitInfo.REASON_CRASH ||
+                            it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+                    )
                 }
         }.getOrNull()
         if (stored != null) {
@@ -91,6 +104,9 @@ internal object CrashJournal {
             "${header(it.timestamp)}\n$type · OS status ${it.status}\n"
         }
     }
+
+    private fun preferences(context: Context) =
+        context.createDeviceProtectedStorageContext().getSharedPreferences("monet-diagnostics", Context.MODE_PRIVATE)
 
     private fun journal(context: Context): AtomicFile =
         AtomicFile(File(context.createDeviceProtectedStorageContext().noBackupFilesDir, CRASH_FILE))

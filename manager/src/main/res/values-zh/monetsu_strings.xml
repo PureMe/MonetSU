@@ -16,7 +16,6 @@
     <string name="ms_autostart">开机自动启动</string>
     <string name="ms_autostart_hint">尝试 Root 或无线调试，受系统限制</string>
     <string name="ms_back">返回</string>
-    <string name="ms_choose_start">选择下方任一方式启动</string>
     <string name="ms_clients_empty">尚未发现兼容应用</string>
     <string name="ms_close">关闭</string>
     <string name="ms_command_copied">已复制命令</string>
@@ -119,6 +118,18 @@
     <string name="ms_crash_empty">暂无 MonetSU 闪退记录。</string>
     <string name="ms_log_export">导出日志</string>
     <string name="ms_log_share">分享日志</string>
-    <string name="ms_crash_exported">已导出闪退日志。</string>
     <string name="ms_log_action_failed">未能导出或分享日志。</string>
+    <string name="ms_app_version">软件版本 · %1$s</string>
+    <string name="ms_service_mode_idle">MonetSU 模式 · 未启动</string>
+    <string name="ms_service_mode_last">MonetSU 上次模式 · %1$s</string>
+    <string name="ms_signature_safe">当前签名状态安全</string>
+    <string name="ms_signature_third_party">当前为第三方签名，请注意安全</string>
+    <string name="ms_log_exported">已导出日志。</string>
+    <string name="ms_logs_cleared">已清除日志。</string>
+    <string name="ms_clear_logs">清除日志</string>
+    <string name="ms_clear_logs_title">清除当前日志？</string>
+    <string name="ms_clear_logs_detail">这会清除 MonetSU 内保存的日志。如需保留，请先导出。</string>
+    <string name="ms_log_clear_failed">未能清除全部日志，请重试。</string>
+    <string name="ms_start_methods">启动方式</string>
+    <string name="ms_start_methods_detail">无线调试、电脑 ADB 或 Root</string>
 </resources>

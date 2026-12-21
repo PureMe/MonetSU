@@ -33,6 +33,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import com.kyant.backdrop.backdrops.*
 import com.monetcarlos.monetsu.MonetSU
+import com.monetcarlos.monetsu.MonetSUApiConstants
 import com.monetcarlos.monetsu.manager.adb.*
 import com.monetcarlos.monetsu.manager.authorization.AuthorizationManager
 import com.monetcarlos.monetsu.RuntimeLog
@@ -49,7 +50,6 @@ import kotlinx.coroutines.*
 
 private data class Client(val name:String, val pkg:String, val uid:Int, val icon:ImageBitmap?, val granted:Boolean)
 private val blue = Color(0xff007aff)
-private val orange = Color(0xffff9226)
 
 private enum class Appearance(@StringRes val label: Int, val nightMode: Int) {
     LIGHT(R.string.ms_light, AppCompatDelegate.MODE_NIGHT_NO),
@@ -64,6 +64,7 @@ private enum class Sheet(@StringRes val title: Int) {
     COMPUTER(R.string.ms_computer_start),
     ROOT(R.string.ms_root_start),
     WIRELESS(R.string.ms_wireless_start),
+    STARTUP_OPTIONS(R.string.ms_start_methods),
     ABOUT(R.string.ms_about),
     LICENSES(R.string.ms_licenses)
 }
@@ -217,36 +218,36 @@ class MainActivity : LocalizedActivity() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Label(stringResource(if (activeService != null) R.string.ms_running else R.string.ms_stopped), 21, weight = FontWeight.SemiBold)
-                        if (activeService == null) {
-                            Label(stringResource(R.string.ms_choose_start), 14, muted())
-                        } else {
-                            Label(stringResource(R.string.ms_service_mode, activeService.launchMode), 14, muted())
-                            Label(stringResource(R.string.ms_android_version, Build.VERSION.RELEASE, Build.VERSION.SDK_INT), 14, muted())
-                            Label(stringResource(R.string.ms_compat_api, activeService.apiVersion), 14, muted())
-                        }
-                    }
+                    Label(
+                        stringResource(if (activeService != null) R.string.ms_running else R.string.ms_stopped),
+                        21,
+                        weight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
                     if (activeService != null) Action(stringResource(R.string.ms_stop)) { sheet = Sheet.STOP }
                 }
+                ServiceDetails(activeService)
                 Rule()
                 Line(stringResource(R.string.ms_authorization),if (activeService != null) stringResource(R.string.ms_authorized_count, clients.count { it.granted }) else stringResource(R.string.ms_manage_after_start)) { tab=1 }
             }
-            Block {
-                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-                    Label(stringResource(R.string.ms_wireless_debugging), 19, weight = FontWeight.SemiBold)
-                    Label(stringResource(R.string.ms_wireless_hint),15,muted())
-                    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Action(stringResource(R.string.ms_pair),Modifier.weight(1f)) { startActivity(Intent(this@MainActivity,AdbPairingTutorialActivity::class.java)) }
-                        Action(stringResource(if (activeService != null) R.string.ms_restart else R.string.ms_start),Modifier.weight(1f),true) { sheet = Sheet.WIRELESS }
+            if (activeService == null) {
+                Block {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        WirelessStartup(serviceRunning = false)
+                    }
+                }
+            } else {
+                Block {
+                    Line(stringResource(R.string.ms_start_methods), stringResource(R.string.ms_start_methods_detail)) {
+                        sheet = Sheet.STARTUP_OPTIONS
                     }
                 }
             }
             Block {
-                Line(stringResource(R.string.ms_computer_start),stringResource(R.string.ms_computer_subtitle)) { sheet = Sheet.COMPUTER }
-                Rule()
-                Line(stringResource(R.string.ms_root_start),stringResource(R.string.ms_root_subtitle)) { sheet = Sheet.ROOT }
-                Rule()
+                if (activeService == null) {
+                    ComputerAndRoot()
+                    Rule()
+                }
                 Line(stringResource(R.string.ms_terminal),stringResource(R.string.ms_terminal_subtitle)) { startActivity(Intent(this@MainActivity,ShellTutorialActivity::class.java)) }
                 Rule()
                 Line(stringResource(R.string.ms_super_tools),if(hasSuperMonet) stringResource(R.string.ms_open_super) else stringResource(R.string.ms_download_super), click = ::openSuperMonet)
@@ -260,11 +261,67 @@ class MainActivity : LocalizedActivity() {
         }
     }
 
+    @Composable
+    private fun WirelessStartup(serviceRunning: Boolean) {
+        Label(stringResource(R.string.ms_wireless_debugging), 19, weight = FontWeight.SemiBold)
+        if (!serviceRunning) Label(stringResource(R.string.ms_wireless_hint), 15, muted())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Action(stringResource(R.string.ms_pair), Modifier.weight(1f)) {
+                dismissSheet()
+                startActivity(Intent(this@MainActivity, AdbPairingTutorialActivity::class.java))
+            }
+            val action = if (serviceRunning) R.string.ms_restart else R.string.ms_start
+            Action(stringResource(action), Modifier.weight(1f), true) { sheet = Sheet.WIRELESS }
+        }
+    }
+
+    @Composable
+    private fun ComputerAndRoot() {
+        Line(stringResource(R.string.ms_computer_start), stringResource(R.string.ms_computer_subtitle)) {
+            sheet = Sheet.COMPUTER
+        }
+        Rule()
+        Line(stringResource(R.string.ms_root_start), stringResource(R.string.ms_root_subtitle)) {
+            sheet = Sheet.ROOT
+        }
+    }
+
+    @Composable
+    private fun ServiceDetails(activeService: RunningService?) {
+        val official = (application as MonetSUApplication).signatureStatus == AppSignature.MONETCARLOS
+        val mode = if (activeService != null) {
+            stringResource(R.string.ms_service_mode, activeService.launchMode)
+        } else {
+            when (MonetSUSettings.getLastLaunchMode()) {
+                MonetSUSettings.LaunchMethod.ROOT -> stringResource(R.string.ms_service_mode_last, "Root")
+                MonetSUSettings.LaunchMethod.ADB -> stringResource(R.string.ms_service_mode_last, "ADB")
+                else -> stringResource(R.string.ms_service_mode_idle)
+            }
+        }
+        val warningColor = if (isSystemInDarkTheme()) Color(0xFFFFB4A7) else Color(0xFF9F2E26)
+        Column(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Label(stringResource(R.string.ms_app_version, BuildConfig.VERSION_NAME), 14, muted())
+            Label(stringResource(R.string.ms_android_version, Build.VERSION.RELEASE, Build.VERSION.SDK_INT), 14, muted())
+            Label(mode, 14, muted())
+            val api = activeService?.apiVersion ?: MonetSUApiConstants.SERVER_VERSION
+            Label(stringResource(R.string.ms_compat_api, api), 14, muted())
+            Label(
+                stringResource(if (official) R.string.ms_signature_safe else R.string.ms_signature_third_party),
+                14,
+                if (official) muted() else warningColor,
+                FontWeight.Medium
+            )
+        }
+    }
+
     private fun LazyListScope.apps() {
         if (service == null) {
             item {
                 Block {
-                    Line(stringResource(R.string.ms_stopped), stringResource(R.string.ms_return_choose_start), leading = { Tile("flash", orange) }) {
+                    Line(stringResource(R.string.ms_stopped), stringResource(R.string.ms_return_choose_start)) {
                         tab = 0
                     }
                 }
@@ -433,6 +490,11 @@ class MainActivity : LocalizedActivity() {
                                 startActivity(Intent(this@MainActivity,StarterActivity::class.java).putExtra(StarterActivity.EXTRA_IS_ROOT,true))
                             }
                         }
+                        Sheet.STARTUP_OPTIONS -> {
+                            WirelessStartup(serviceRunning = service != null)
+                            Rule()
+                            Block { ComputerAndRoot() }
+                        }
                         Sheet.WIRELESS -> {
                             Label(stringResource(R.string.ms_wireless_discovery),15,muted())
                             Action(stringResource(R.string.ms_developer_options),Modifier.fillMaxWidth(),true) { developerOptions() }
@@ -456,8 +518,9 @@ class MainActivity : LocalizedActivity() {
                                 modifier = Modifier.align(Alignment.CenterHorizontally).size(64.dp)
                             )
                             Label("MonetSU  ${BuildConfig.VERSION_NAME}", 17)
-                            Action("MonetCarlos", Modifier.fillMaxWidth()) {
-                                openWebLink(android.net.Uri.parse("https://www.coolapk.com/u/9021855"), "MonetCarlos")
+                            val author = stringResource(R.string.app_author)
+                            Action(author, Modifier.fillMaxWidth()) {
+                                openWebLink(android.net.Uri.parse("https://www.coolapk.com/u/9021855"), author)
                             }
                             Label(stringResource(R.string.ms_about_details),15,muted())
                             Action(stringResource(R.string.ms_github), Modifier.fillMaxWidth()) {

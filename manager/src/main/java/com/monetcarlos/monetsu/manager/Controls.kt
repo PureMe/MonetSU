@@ -59,7 +59,6 @@ internal val cardShape = RoundedCornerShape(24.dp)
 internal fun Line(
     title: String,
     detail: String = "",
-    leading: (@Composable () -> Unit)? = null,
     click: () -> Unit
 ) {
     Row(
@@ -67,7 +66,6 @@ internal fun Line(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        leading?.invoke()
         Column(Modifier.weight(1f)) {
             Label(title,17,weight=FontWeight.Medium)
             if (detail.isNotBlank()) Label(detail,13,muted())

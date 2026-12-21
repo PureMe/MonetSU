@@ -16,7 +16,6 @@
     <string name="ms_autostart">Açılışta başlat</string>
     <string name="ms_autostart_hint">Sistem izin verirse Root veya kablosuz hata ayıklama denenir.</string>
     <string name="ms_back">Geri</string>
-    <string name="ms_choose_start">Aşağıdan bir başlatma yöntemi seçin.</string>
     <string name="ms_clients_empty">Uyumlu uygulama bulunamadı.</string>
     <string name="ms_close">Kapat</string>
     <string name="ms_command_copied">Komut kopyalandı</string>
@@ -119,6 +118,18 @@
     <string name="ms_crash_empty">MonetSU için çökme kaydı yok.</string>
     <string name="ms_log_export">Günlüğü dışa aktar</string>
     <string name="ms_log_share">Günlüğü paylaş</string>
-    <string name="ms_crash_exported">Çökme günlüğü dışa aktarıldı.</string>
     <string name="ms_log_action_failed">Günlük dışa aktarılamadı veya paylaşılamadı.</string>
+    <string name="ms_app_version">Uygulama sürümü · %1$s</string>
+    <string name="ms_service_mode_idle">MonetSU modu · Etkin değil</string>
+    <string name="ms_service_mode_last">Son MonetSU modu · %1$s</string>
+    <string name="ms_signature_safe">İmza durumu güvenli</string>
+    <string name="ms_signature_third_party">Üçüncü taraf imzası. Dikkatli kullanın.</string>
+    <string name="ms_log_exported">Günlük dışa aktarıldı.</string>
+    <string name="ms_logs_cleared">Günlükler temizlendi.</string>
+    <string name="ms_clear_logs">Günlükleri temizle</string>
+    <string name="ms_clear_logs_title">Mevcut günlükler temizlensin mi?</string>
+    <string name="ms_clear_logs_detail">MonetSU’daki günlükler silinir. Gerekiyorsa önce bir kopya dışa aktarın.</string>
+    <string name="ms_log_clear_failed">Tüm günlükler temizlenemedi. Tekrar deneyin.</string>
+    <string name="ms_start_methods">Başlatma yöntemleri</string>
+    <string name="ms_start_methods_detail">Kablosuz hata ayıklama, bilgisayardan ADB veya Root</string>
 </resources>

@@ -31,6 +31,10 @@ public final class RuntimeLog {
         entries.addLast(clock.format(new Date()) + "  " + bounded);
     }
 
+    public static synchronized void clear() {
+        entries.clear();
+    }
+
     public static synchronized List<String> snapshot() {
         return new ArrayList<>(entries);
     }

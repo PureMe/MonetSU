@@ -16,7 +16,6 @@
     <string name="ms_autostart">Запуск при включении</string>
     <string name="ms_autostart_hint">Попытка запуска через Root или беспроводную отладку с учётом ограничений системы.</string>
     <string name="ms_back">Назад</string>
-    <string name="ms_choose_start">Выберите способ запуска ниже.</string>
     <string name="ms_clients_empty">Совместимые приложения не найдены.</string>
     <string name="ms_close">Закрыть</string>
     <string name="ms_command_copied">Команда скопирована</string>
@@ -119,6 +118,18 @@
     <string name="ms_crash_empty">Сбоев MonetSU не зарегистрировано.</string>
     <string name="ms_log_export">Экспорт журнала</string>
     <string name="ms_log_share">Поделиться журналом</string>
-    <string name="ms_crash_exported">Журнал сбоев экспортирован.</string>
     <string name="ms_log_action_failed">Не удалось экспортировать журнал или поделиться им.</string>
+    <string name="ms_app_version">Версия приложения · %1$s</string>
+    <string name="ms_service_mode_idle">Режим MonetSU · Неактивен</string>
+    <string name="ms_service_mode_last">Последний режим MonetSU · %1$s</string>
+    <string name="ms_signature_safe">Подпись проверена</string>
+    <string name="ms_signature_third_party">Сторонняя подпись. Будьте осторожны.</string>
+    <string name="ms_log_exported">Журнал экспортирован.</string>
+    <string name="ms_logs_cleared">Журнал очищен.</string>
+    <string name="ms_clear_logs">Очистить журнал</string>
+    <string name="ms_clear_logs_title">Очистить текущий журнал?</string>
+    <string name="ms_clear_logs_detail">Журналы в MonetSU будут удалены. При необходимости сначала экспортируйте копию.</string>
+    <string name="ms_log_clear_failed">Не удалось очистить весь журнал. Повторите попытку.</string>
+    <string name="ms_start_methods">Способы запуска</string>
+    <string name="ms_start_methods_detail">Беспроводная отладка, ADB с компьютера или Root</string>
 </resources>

@@ -395,11 +395,17 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
     @Override
     public boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
         //LOGGER.d("transact: code=%d, calling uid=%d", code, Binder.getCallingUid());
-        if (code == ServerConstants.BINDER_TRANSACTION_RUNTIME_LOG) {
+        if (code == ServerConstants.BINDER_TRANSACTION_RUNTIME_LOG ||
+            code == ServerConstants.BINDER_TRANSACTION_CLEAR_RUNTIME_LOG) {
             if (!checkCallerManagerPermission("runtimeLog", Binder.getCallingUid(), Binder.getCallingPid())) {
-                throw new SecurityException("Only the MonetSU manager can read runtime logs");
+                throw new SecurityException("Only the MonetSU manager can access runtime logs");
             }
             data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            if (code == ServerConstants.BINDER_TRANSACTION_CLEAR_RUNTIME_LOG) {
+                RuntimeLog.clear();
+                reply.writeNoException();
+                return true;
+            }
             boolean enabled = data.readBoolean();
             if (RuntimeLog.setEnabled(enabled) && enabled) {
                 RuntimeLog.add("Service active in " + (OsUtils.getUid() == 0 ? "Root" : "ADB") + " mode");

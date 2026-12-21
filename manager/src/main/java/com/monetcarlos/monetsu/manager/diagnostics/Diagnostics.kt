@@ -24,6 +24,27 @@ internal object Diagnostics {
         if (enabled) RuntimeLog.add("Runtime logging enabled")
     }
 
+    /** Clears local events and the buffer on a connected MonetSU service, if present. */
+    fun clearRuntimeLogs(): Boolean {
+        RuntimeLog.clear()
+        val service = MonetSU.getBinder() ?: return true
+        if (!service.isBinderAlive) return true
+        val request = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            request.writeInterfaceToken(MonetSUApiConstants.BINDER_DESCRIPTOR)
+            if (service.transact(ServerConstants.BINDER_TRANSACTION_CLEAR_RUNTIME_LOG, request, reply, 0)) {
+                reply.readException()
+                true
+            } else false
+        } catch (_: Exception) {
+            false
+        } finally {
+            reply.recycle()
+            request.recycle()
+        }
+    }
+
     /** Runs off the UI thread. Null also covers a service from before this feature. */
     fun readServiceLog(): List<String>? {
         val service = MonetSU.getBinder() ?: return null
