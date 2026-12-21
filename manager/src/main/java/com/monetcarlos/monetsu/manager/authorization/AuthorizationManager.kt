@@ -7,6 +7,7 @@ import android.os.Parcel
 import com.monetcarlos.monetsu.server.ServerConstants
 import rikka.parcelablelist.ParcelableListSlice
 import com.monetcarlos.monetsu.MonetSU
+import com.monetcarlos.monetsu.MonetSUApiConstants
 import moe.shizuku.server.IShizukuService
 
 internal enum class AppPermission {
@@ -15,33 +16,39 @@ internal enum class AppPermission {
     val granted get() = this != NONE
 }
 
+internal class AppInventoryUnavailable : IllegalStateException()
+
 object AuthorizationManager {
 
     private const val FLAG_ALLOWED = 1 shl 1
     private const val FLAG_DENIED = 1 shl 2
     private const val MASK_PERMISSION = FLAG_ALLOWED or FLAG_DENIED
 
-    private fun getApplications(userId: Int): List<PackageInfo> {
+    private fun readPackages(
+        transaction: Int,
+        binder: IBinder = checkNotNull(MonetSU.getBinder()) { "MonetSU is disconnected" }
+    ): List<PackageInfo>? {
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         return try {
-            data.writeInterfaceToken("moe.shizuku.server.IShizukuService")
-            data.writeInt(userId)
-            try {
-                MonetSU.getBinder()!!.transact(ServerConstants.BINDER_TRANSACTION_getApplications, data, reply, 0)
-            } catch (e: Throwable) {
-                throw RuntimeException(e)
-            }
+            data.writeInterfaceToken(MonetSUApiConstants.BINDER_DESCRIPTOR)
+            data.writeInt(-1)
+            if (!binder.transact(transaction, data, reply, 0)) return null
             reply.readException()
             @Suppress("UNCHECKED_CAST")
-            (ParcelableListSlice.CREATOR.createFromParcel(reply) as ParcelableListSlice<PackageInfo>).list!!
+            (ParcelableListSlice.CREATOR.createFromParcel(reply) as ParcelableListSlice<PackageInfo>).list.orEmpty()
         } finally {
             reply.recycle()
             data.recycle()
         }
     }
 
-    fun getPackages() = getApplications(-1)
+    fun getPackages(): List<PackageInfo> =
+        checkNotNull(readPackages(ServerConstants.BINDER_TRANSACTION_getApplications))
+
+    internal fun getInstalledPackages(): List<PackageInfo> =
+        readPackages(ServerConstants.BINDER_TRANSACTION_GET_INSTALLED_APPLICATIONS)
+            ?: throw AppInventoryUnavailable()
 
     internal fun status(uid: Int): AppPermission {
         val flags = MonetSU.getFlagsForUid(uid, MASK_PERMISSION or ServerConstants.FLAG_SESSION_ALLOWED)
@@ -52,8 +59,14 @@ object AuthorizationManager {
         }
     }
 
-    fun setGranted(uid: Int, allowed: Boolean) {
-        MonetSU.updateFlagsForUid(uid, MASK_PERMISSION, if (allowed) FLAG_ALLOWED else 0)
+    internal fun setGranted(binder: IBinder, uid: Int, packageName: String, allowed: Boolean): Boolean {
+        check(MonetSU.getBinder() == binder && binder.isBinderAlive)
+        val compatible = checkNotNull(readPackages(ServerConstants.BINDER_TRANSACTION_getApplications, binder))
+        if (compatible.none { it.packageName == packageName && it.applicationInfo?.uid == uid }) return false
+        check(MonetSU.getBinder() == binder && binder.isBinderAlive)
+        IShizukuService.Stub.asInterface(binder)
+            .updateFlagsForUid(uid, MASK_PERMISSION, if (allowed) FLAG_ALLOWED else 0)
+        return true
     }
 
     internal fun revokeSelected(binder: IBinder, selection: Map<Int, Set<String>>): Int {

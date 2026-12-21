@@ -164,6 +164,13 @@
     <string name="ms_log_warning">警告</string>
     <string name="ms_log_error">錯誤</string>
     <string name="ms_log_no_matches">沒有符合此篩選條件的記錄</string>
+    <string name="ms_scope_supported">支援授權</string>
+    <string name="ms_scope_all">全部應用程式</string>
+    <string name="ms_scope_system">系統應用程式</string>
+    <string name="ms_app_authorization_unsupported">不支援授權</string>
+    <string name="ms_app_authorization_source">MonetSU 授權 · %1$s</string>
+    <string name="ms_loading_apps">正在載入應用程式…</string>
+    <string name="ms_app_inventory_restart">重新啟動 MonetSU 服務後可查看所有已安裝的應用程式</string>
     <string name="ms_filter_all">全部</string>
     <string name="ms_filter_granted">已授權</string>
     <string name="ms_filter_not_granted">未授權</string>
@@ -213,4 +220,13 @@
     <string name="ms_wireless_port_auto">自動探索</string>
     <string name="ms_wireless_port_hint">填寫系統「無線偵錯」頁面顯示的連線通訊埠，裝置須已完成配對</string>
     <string name="ms_wireless_port_save">儲存通訊埠</string>
+    <string name="ms_app_status_filter">授權狀態</string>
+    <string name="ms_app_access_options">管理應用程式授權</string>
+    <string name="ms_app_access_grant">授予 MonetSU 權限</string>
+    <string name="ms_app_access_revoke">撤銷 MonetSU 權限</string>
+    <string name="ms_app_access_compat">MonetSU 與 Shizuku 相容授權</string>
+    <string name="ms_app_access_root">開啟裝置的 Root 管理員</string>
+    <string name="ms_app_access_root_missing">無法開啟 Root 管理員</string>
+    <string name="ms_app_access_try">嘗試授權</string>
+    <string name="ms_app_access_try_unavailable">未偵測到相容的 MonetSU 或 Shizuku 介面，無法授權</string>
 </resources>

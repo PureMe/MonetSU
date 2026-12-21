@@ -234,6 +234,7 @@ final class StudioUi {
                 }
                 case "check" -> path(canvas, 5.8f, 12.2f, 10.1f, 16.3f, 18.4f, 7.9f);
                 case "chevron" -> path(canvas, 9, 6, 15, 12, 9, 18);
+                case "chevron_down" -> path(canvas, 6, 9, 12, 15, 18, 9);
                 case "drag_handle" -> {
                     path(canvas, 6, 8, 18, 8);
                     path(canvas, 6, 12, 18, 12);

@@ -21,7 +21,6 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.ProviderInfo;
 import android.content.pm.UserInfo;
 import android.ddm.DdmHandleAppName;
 import android.os.Binder;
@@ -366,15 +365,9 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
 
     private ParcelableListSlice<PackageInfo> getApplications(int userId) {
         List<PackageInfo> list = new ArrayList<>();
-        List<Integer> users = new ArrayList<>();
-        if (userId == -1) {
-            users.addAll(UserManagerApis.getUserIdsNoThrow());
-        } else {
-            users.add(userId);
-        }
-
-        for (int user : users) {
-            for (PackageInfo pi : ClientPackages.read(PackageManager.GET_META_DATA | PackageManager.GET_PERMISSIONS, user)) {
+        for (int user : applicationUsers(userId)) {
+            int flagsForList = PackageManager.GET_META_DATA | PackageManager.GET_PERMISSIONS | PackageManager.GET_PROVIDERS;
+            for (PackageInfo pi : ClientPackages.read(flagsForList, user)) {
                 if (Objects.equals(MANAGER_APPLICATION_ID, pi.packageName)) continue;
                 if (pi.applicationInfo == null) continue;
 
@@ -390,16 +383,36 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
                 if (flags != 0 || clientManager.findClients(uid).stream()
                         .anyMatch(record -> record.allowed && pi.packageName.equals(record.packageName))) {
                     list.add(pi);
-                } else if (pi.applicationInfo.metaData != null
-                        && pi.applicationInfo.metaData.getBoolean("moe.shizuku.client.V3_SUPPORT", false)
-                        && pi.requestedPermissions != null
-                        && ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
+                } else if (supportsClientApi(pi)) {
                     list.add(pi);
                 }
             }
 
         }
         return new ParcelableListSlice<>(list);
+    }
+
+    private static boolean supportsClientApi(PackageInfo info) {
+        if (info.requestedPermissions == null || !ArraysKt.contains(info.requestedPermissions, PERMISSION)) {
+            return false;
+        }
+        Bundle metadata = info.applicationInfo.metaData;
+        if (metadata != null && metadata.getBoolean("moe.shizuku.client.V3_SUPPORT", false)) {
+            return true;
+        }
+        return ClientProvider.MONETSU.isDeclaredBy(info) || ClientProvider.SHIZUKU.isDeclaredBy(info);
+    }
+
+    private static Iterable<Integer> applicationUsers(int userId) {
+        return userId == -1 ? UserManagerApis.getUserIdsNoThrow() : List.of(userId);
+    }
+
+    private static ParcelableListSlice<PackageInfo> getInstalledApplications(int userId) {
+        List<PackageInfo> packages = new ArrayList<>();
+        for (int user : applicationUsers(userId)) {
+            packages.addAll(ClientPackages.read(0, user));
+        }
+        return new ParcelableListSlice<>(packages);
     }
 
     @Override
@@ -441,11 +454,14 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
             }
             return true;
         }
-        if (code == ServerConstants.BINDER_TRANSACTION_getApplications) {
+        if (code == ServerConstants.BINDER_TRANSACTION_getApplications ||
+                code == ServerConstants.BINDER_TRANSACTION_GET_INSTALLED_APPLICATIONS) {
             enforceManagerPermission("getApplications");
             data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
             int userId = data.readInt();
-            ParcelableListSlice<PackageInfo> result = getApplications(userId);
+            ParcelableListSlice<PackageInfo> result =
+                    code == ServerConstants.BINDER_TRANSACTION_getApplications
+                            ? getApplications(userId) : getInstalledApplications(userId);
             reply.writeNoException();
             result.writeToParcel(reply, android.os.Parcelable.PARCELABLE_WRITE_RETURN_VALUE);
             return true;
@@ -501,7 +517,23 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
             LOGGER.e(tr, "Failed to add %d:%s to power save temp whitelist", userId, packageName);
         }
 
-        String name = clientProvider(packageName, userId);
+        if (MANAGER_APPLICATION_ID.equals(packageName)) {
+            sendBinderToProvider(binder, packageName, userId, ClientProvider.MONETSU, retry);
+            return;
+        }
+        PackageInfo info = PackageManagerApis.getPackageInfoNoThrow(packageName, PackageManager.GET_PROVIDERS, userId);
+        if (!ClientProvider.MONETSU.isDeclaredBy(info)) {
+            sendBinderToProvider(binder, packageName, userId, ClientProvider.SHIZUKU, retry);
+            return;
+        }
+        if (ClientProvider.SHIZUKU.isDeclaredBy(info)) {
+            sendBinderToProvider(binder, packageName, userId, ClientProvider.SHIZUKU, false);
+        }
+        sendBinderToProvider(binder, packageName, userId, ClientProvider.MONETSU, retry);
+    }
+
+    private static void sendBinderToProvider(Binder binder, String packageName, int userId, ClientProvider endpoint, boolean retry) {
+        String name = endpoint.authority(packageName);
         IContentProvider provider = null;
 
         /*
@@ -560,24 +592,6 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
                 }
             }
         }
-    }
-
-    private static String clientProvider(String packageName, int userId) {
-        String nativeAuthority = packageName + ".monetsu";
-        if (MANAGER_APPLICATION_ID.equals(packageName)) return nativeAuthority;
-
-        String binderPermission = "android.permission.INTERACT_ACROSS_USERS_FULL";
-        PackageInfo info = PackageManagerApis.getPackageInfoNoThrow(packageName, PackageManager.GET_PROVIDERS, userId);
-        if (info != null && info.providers != null) {
-            for (ProviderInfo provider : info.providers) {
-                if (provider.enabled && provider.exported && nativeAuthority.equals(provider.authority)
-                        && binderPermission.equals(provider.readPermission)
-                        && binderPermission.equals(provider.writePermission)) {
-                    return nativeAuthority;
-                }
-            }
-        }
-        return packageName + ".shizuku";
     }
 
     // ------ Sui only ------

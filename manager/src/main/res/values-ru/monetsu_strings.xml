@@ -164,6 +164,13 @@
     <string name="ms_log_warning">Предупреждения</string>
     <string name="ms_log_error">Ошибки</string>
     <string name="ms_log_no_matches">Нет событий, соответствующих фильтру.</string>
+    <string name="ms_scope_supported">Совместимые</string>
+    <string name="ms_scope_all">Все приложения</string>
+    <string name="ms_scope_system">Системные приложения</string>
+    <string name="ms_app_authorization_unsupported">Авторизация не поддерживается</string>
+    <string name="ms_app_authorization_source">Доступ через MonetSU · %1$s</string>
+    <string name="ms_loading_apps">Загрузка приложений…</string>
+    <string name="ms_app_inventory_restart">Перезапустите службу MonetSU, чтобы увидеть все установленные приложения.</string>
     <string name="ms_filter_all">Все</string>
     <string name="ms_filter_granted">С доступом</string>
     <string name="ms_filter_not_granted">Без доступа</string>
@@ -213,4 +220,13 @@
     <string name="ms_wireless_port_auto">Определять автоматически</string>
     <string name="ms_wireless_port_hint">Укажите порт подключения из настроек беспроводной отладки Android. Устройство должно быть предварительно сопряжено.</string>
     <string name="ms_wireless_port_save">Сохранить порт</string>
+    <string name="ms_app_status_filter">Статус доступа</string>
+    <string name="ms_app_access_options">Управление доступом приложения</string>
+    <string name="ms_app_access_grant">Разрешить доступ через MonetSU</string>
+    <string name="ms_app_access_revoke">Отозвать доступ через MonetSU</string>
+    <string name="ms_app_access_compat">MonetSU с поддержкой Shizuku</string>
+    <string name="ms_app_access_root">Открыть менеджер Root на устройстве</string>
+    <string name="ms_app_access_root_missing">Менеджер Root недоступен</string>
+    <string name="ms_app_access_try">Попробовать выдать доступ</string>
+    <string name="ms_app_access_try_unavailable">Доступ не выдан. Совместимая поддержка MonetSU или Shizuku не обнаружена</string>
 </resources>

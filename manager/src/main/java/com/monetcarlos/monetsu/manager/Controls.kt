@@ -160,6 +160,13 @@ internal fun Line(
 }
 
 @Composable
+internal fun PageBackButton(back: () -> Unit) {
+    LiquidIconButton(rememberCanvasBackdrop { }, stringResource(R.string.ms_back), isSystemInDarkTheme(), back) {
+        Glyph("back")
+    }
+}
+
+@Composable
 internal fun Page(title: String, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     ScrollViewport { top, bottom ->
         Column(
@@ -167,9 +174,7 @@ internal fun Page(title: String, back: () -> Unit, content: @Composable ColumnSc
                 .padding(start = 18.dp, top = top + 18.dp, end = 18.dp, bottom = bottom),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            LiquidIconButton(rememberCanvasBackdrop { }, stringResource(R.string.ms_back), isSystemInDarkTheme(), back) {
-                Glyph("back")
-            }
+            PageBackButton(back)
             Label(title, 32, weight = FontWeight.Bold)
             content()
         }

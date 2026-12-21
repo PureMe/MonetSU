@@ -13,5 +13,6 @@ public class ServerConstants {
     public static final int BINDER_TRANSACTION_RUNTIME_LOG = 10002;
     public static final int BINDER_TRANSACTION_CLEAR_RUNTIME_LOG = 10003;
     public static final int BINDER_TRANSACTION_ROOT_DROPPED = 10004;
+    public static final int BINDER_TRANSACTION_GET_INSTALLED_APPLICATIONS = 10005;
     public static final int FLAG_SESSION_ALLOWED = 1 << 16;
 }

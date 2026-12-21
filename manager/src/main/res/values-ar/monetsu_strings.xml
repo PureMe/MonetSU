@@ -164,6 +164,13 @@
     <string name="ms_log_warning">التحذيرات</string>
     <string name="ms_log_error">الأخطاء</string>
     <string name="ms_log_no_matches">لا توجد أحداث تطابق هذا الفلتر.</string>
+    <string name="ms_scope_supported">يدعم التفويض</string>
+    <string name="ms_scope_all">كل التطبيقات</string>
+    <string name="ms_scope_system">تطبيقات النظام</string>
+    <string name="ms_app_authorization_unsupported">التفويض غير مدعوم</string>
+    <string name="ms_app_authorization_source">تفويض MonetSU · %1$s</string>
+    <string name="ms_loading_apps">جارٍ تحميل التطبيقات…</string>
+    <string name="ms_app_inventory_restart">أعد تشغيل خدمة MonetSU لعرض جميع التطبيقات المثبتة.</string>
     <string name="ms_filter_all">الكل</string>
     <string name="ms_filter_granted">مصرّح لها</string>
     <string name="ms_filter_not_granted">غير مصرّح لها</string>
@@ -213,4 +220,13 @@
     <string name="ms_wireless_port_auto">الاكتشاف تلقائيًا</string>
     <string name="ms_wireless_port_hint">أدخل منفذ الاتصال المعروض في إعدادات التصحيح اللاسلكي في Android. يجب إقران الجهاز أولًا.</string>
     <string name="ms_wireless_port_save">حفظ المنفذ</string>
+    <string name="ms_app_status_filter">حالة التفويض</string>
+    <string name="ms_app_access_options">إدارة أذونات التطبيق</string>
+    <string name="ms_app_access_grant">منح إذن MonetSU</string>
+    <string name="ms_app_access_revoke">إلغاء إذن MonetSU</string>
+    <string name="ms_app_access_compat">MonetSU مع توافق Shizuku</string>
+    <string name="ms_app_access_root">فتح مدير صلاحيات Root على الجهاز</string>
+    <string name="ms_app_access_root_missing">مدير صلاحيات Root غير متاح</string>
+    <string name="ms_app_access_try">محاولة منح الإذن</string>
+    <string name="ms_app_access_try_unavailable">تعذر منح الإذن. لم يُكتشف دعم متوافق مع MonetSU أو Shizuku</string>
 </resources>

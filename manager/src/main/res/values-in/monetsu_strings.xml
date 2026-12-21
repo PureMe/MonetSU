@@ -164,6 +164,13 @@
     <string name="ms_log_warning">Peringatan</string>
     <string name="ms_log_error">Kesalahan</string>
     <string name="ms_log_no_matches">Tidak ada peristiwa yang cocok dengan filter ini.</string>
+    <string name="ms_scope_supported">Aplikasi kompatibel</string>
+    <string name="ms_scope_all">Semua aplikasi</string>
+    <string name="ms_scope_system">Aplikasi sistem</string>
+    <string name="ms_app_authorization_unsupported">Otorisasi tidak didukung</string>
+    <string name="ms_app_authorization_source">Diotorisasi MonetSU · %1$s</string>
+    <string name="ms_loading_apps">Memuat aplikasi…</string>
+    <string name="ms_app_inventory_restart">Mulai ulang layanan MonetSU untuk melihat semua aplikasi yang terpasang.</string>
     <string name="ms_filter_all">Semua</string>
     <string name="ms_filter_granted">Diizinkan</string>
     <string name="ms_filter_not_granted">Belum diizinkan</string>
@@ -213,4 +220,13 @@
     <string name="ms_wireless_port_auto">Deteksi otomatis</string>
     <string name="ms_wireless_port_hint">Masukkan port koneksi yang ditampilkan di setelan Debug nirkabel Android. Perangkat harus sudah disandingkan.</string>
     <string name="ms_wireless_port_save">Simpan port</string>
+    <string name="ms_app_status_filter">Status otorisasi</string>
+    <string name="ms_app_access_options">Kelola akses aplikasi</string>
+    <string name="ms_app_access_grant">Berikan akses MonetSU</string>
+    <string name="ms_app_access_revoke">Cabut akses MonetSU</string>
+    <string name="ms_app_access_compat">MonetSU dengan kompatibilitas Shizuku</string>
+    <string name="ms_app_access_root">Buka pengelola Root perangkat</string>
+    <string name="ms_app_access_root_missing">Pengelola Root tidak tersedia</string>
+    <string name="ms_app_access_try">Coba beri akses</string>
+    <string name="ms_app_access_try_unavailable">Akses tidak dapat diberikan karena integrasi MonetSU atau Shizuku yang kompatibel tidak terdeteksi</string>
 </resources>

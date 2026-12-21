@@ -50,7 +50,7 @@ class RuntimeLogsActivity : LogExportActivity() {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
-                        Action(stringResource(R.string.ms_back), click = ::returnToParent)
+                        PageBackButton(::returnToParent)
                         Spacer(Modifier.height(12.dp))
                         Label(stringResource(R.string.ms_live_log), 30, weight = FontWeight.Bold)
                     }

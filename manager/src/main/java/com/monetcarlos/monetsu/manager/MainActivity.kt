@@ -2,6 +2,7 @@ package com.monetcarlos.monetsu.manager
 
 import android.app.ActivityManager
 import android.content.*
+import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -14,6 +15,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
@@ -36,10 +39,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
@@ -50,6 +56,7 @@ import com.monetcarlos.monetsu.MonetSUApiConstants
 import com.monetcarlos.monetsu.manager.adb.*
 import com.monetcarlos.monetsu.manager.authorization.AuthorizationManager
 import com.monetcarlos.monetsu.manager.authorization.AppPermission
+import com.monetcarlos.monetsu.manager.authorization.AppInventoryUnavailable
 import com.monetcarlos.monetsu.RuntimeLog
 import com.monetcarlos.monetsu.manager.diagnostics.CrashLogActivity
 import com.monetcarlos.monetsu.manager.diagnostics.Diagnostics
@@ -62,10 +69,32 @@ import com.monetcarlos.monetsu.manager.receiver.BootMode
 import com.monetcarlos.monetsu.manager.shell.ShellTutorialActivity
 import com.monetcarlos.monetsu.manager.starter.*
 import com.monetcarlos.monetsu.manager.utils.AppIconCache
+import com.monetcarlos.monetsu.server.ClientProvider
 import kotlinx.coroutines.*
 
-private data class Client(val name:String, val pkg:String, val uid:Int, val icon:ImageBitmap?, val permission:AppPermission) {
-    val granted get() = permission.granted
+private data class Client(
+    val name: String,
+    val app: ApplicationInfo,
+    val permission: AppPermission?,
+    val shizukuCompatible: Boolean,
+) {
+    val pkg get() = app.packageName
+    val uid get() = app.uid
+    val supportsAuthorization get() = permission != null
+    val granted get() = permission?.granted == true
+    val isSystemApp get() = app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+}
+
+private enum class AppScope(@StringRes val label: Int) {
+    SUPPORTED(R.string.ms_scope_supported),
+    ALL(R.string.ms_scope_all),
+    SYSTEM(R.string.ms_scope_system);
+
+    fun includes(client: Client) = when (this) {
+        SUPPORTED -> client.supportsAuthorization
+        ALL -> true
+        SYSTEM -> client.isSystemApp
+    }
 }
 
 private enum class AppFilter(@StringRes val label: Int) {
@@ -73,7 +102,11 @@ private enum class AppFilter(@StringRes val label: Int) {
     GRANTED(R.string.ms_filter_granted),
     NOT_GRANTED(R.string.ms_filter_not_granted);
 
-    fun includes(client: Client) = this == ALL || client.granted == (this == GRANTED)
+    fun includes(client: Client) = when (this) {
+        ALL -> true
+        GRANTED -> client.granted
+        NOT_GRANTED -> client.supportsAuthorization && !client.granted
+    }
 }
 private val blue = Color(0xff007aff)
 
@@ -97,6 +130,8 @@ private enum class Sheet(@StringRes val title: Int) {
     STARTUP_OPTIONS(R.string.ms_start_methods),
     ABOUT(R.string.ms_about),
     LICENSES(R.string.ms_licenses),
+    APP_STATUS_FILTER(R.string.ms_app_status_filter),
+    APP_ACCESS(R.string.ms_app_access_options),
     BATCH_REVOKE(R.string.ms_batch_revoke)
 }
 
@@ -105,6 +140,7 @@ private class DetailPage(
     val document: String?,
     val replacesDialog: Boolean,
     val back: BackMotion,
+    val app: Client?,
 )
 
 private data class RunningService(val uid: Int, val apiVersion: Int, val rootDropped: Boolean) {
@@ -146,8 +182,10 @@ class MainActivity : LocalizedActivity() {
     private var detailPage by mutableStateOf<DetailPage?>(null)
     private var service by mutableStateOf<RunningService?>(null)
     private var clients by mutableStateOf<List<Client>>(emptyList())
-    private var loadFailed by mutableStateOf(false)
+    private var clientLoadError by mutableStateOf<Int?>(null)
+    private var loadingClients by mutableStateOf(false)
     private var query by mutableStateOf("")
+    private var appScope by mutableStateOf(AppScope.SUPPORTED)
     private var appFilter by mutableStateOf(AppFilter.ALL)
     private var selection by mutableStateOf<Set<Int>?>(null)
     private var updatingPermissions by mutableStateOf(false)
@@ -159,7 +197,10 @@ class MainActivity : LocalizedActivity() {
     private val disconnected = MonetSU.OnBinderDeadListener {
         RuntimeLog.add(RuntimeLog.Level.WARNING, "Service disconnected")
         selection = null
-        if (detailPage?.sheet == Sheet.BATCH_REVOKE) dismissSheet()
+        when (detailPage?.sheet) {
+            Sheet.BATCH_REVOKE, Sheet.APP_ACCESS -> dismissSheet()
+            else -> Unit
+        }
         reload()
     }
     private val hdr by lazy { GlassHdr(this) }
@@ -194,23 +235,50 @@ class MainActivity : LocalizedActivity() {
     private fun toast(s:String) = Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
     private fun reload() {
         refreshJob?.cancel()
+        val scope = appScope
+        loadingClients = true
+        clientLoadError = null
         refreshJob = lifecycleScope.launch {
-            loadFailed = false
-            if (!MonetSU.pingBinder()) { service = null; clients = emptyList(); return@launch }
             try {
+                if (!MonetSU.pingBinder()) {
+                    service = null
+                    clients = emptyList()
+                    return@launch
+                }
                 val uid = MonetSU.getUid()
-                val current = RunningService(uid, MonetSU.getVersion(), uid == 2000 && StartMode.rootWasDropped())
-                service = current
+                service = RunningService(uid, MonetSU.getVersion(), uid == 2000 && StartMode.rootWasDropped())
                 clients = withContext(Dispatchers.IO) {
                     Diagnostics.readServiceLog()
-                    AuthorizationManager.getPackages().mapNotNull { pi ->
-                        val ai = pi.applicationInfo ?: return@mapNotNull null
-                        val icon = runCatching { AppIconCache.getOrLoadBitmap(this@MainActivity,ai,ai.uid/100000,120)?.asImageBitmap() }.getOrNull()
-                        Client(ai.loadLabel(packageManager).toString(),pi.packageName,ai.uid,icon,AuthorizationManager.status(ai.uid))
+                    val packages = AuthorizationManager.getPackages()
+                    val supported = packages.mapNotNull { it.applicationInfo }
+                    val permissions = supported.map { it.uid }.distinct().associateWith(AuthorizationManager::status)
+                    val supportedKeys = supported.map { it.uid to it.packageName }.toSet()
+                    val shizukuKeys = packages.filter(ClientProvider.SHIZUKU::isDeclaredBy).mapNotNull {
+                        it.applicationInfo?.let { app -> app.uid to app.packageName }
+                    }.toSet()
+                    val installed = if (scope == AppScope.SUPPORTED) supported else {
+                        (AuthorizationManager.getInstalledPackages().mapNotNull { it.applicationInfo } + supported)
+                            .distinctBy { it.uid to it.packageName }
+                    }
+                    installed.map { app ->
+                        val permission = permissions[app.uid].takeIf { (app.uid to app.packageName) in supportedKeys }
+                        val name = runCatching { app.loadLabel(packageManager).toString() }
+                            .getOrDefault(app.packageName)
+                        Client(name, app, permission, (app.uid to app.packageName) in shizukuKeys)
                     }.sortedBy { it.name.lowercase() }
                 }
-            } catch(e:CancellationException) { throw e }
-            catch(e:Exception) { clients = emptyList(); loadFailed = true }
+                selection = selection?.intersect(clients.filter { it.granted }.map { it.uid }.toSet())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: AppInventoryUnavailable) {
+                clients = emptyList()
+                clientLoadError = R.string.ms_app_inventory_restart
+            } catch (_: Exception) {
+                clients = emptyList()
+                clientLoadError = R.string.ms_load_failed
+            } finally {
+                if (isActive) loadingClients = false
+            }
         }
     }
 
@@ -268,10 +336,12 @@ class MainActivity : LocalizedActivity() {
                     if (refreshJob?.isActive == true || updatingPermissions || !MonetSU.pingBinder()) continue
                     val shown = clients
                     val refreshed = withContext(Dispatchers.IO) {
-                        val permissions = shown.map { it.uid }.distinct().associateWith {
-                            runCatching { AuthorizationManager.status(it) }.getOrNull()
+                        val permissions = shown.filter { it.supportsAuthorization }.map { it.uid }.distinct()
+                            .associateWith { runCatching { AuthorizationManager.status(it) }.getOrNull() }
+                        shown.map {
+                            if (it.supportsAuthorization) it.copy(permission = permissions[it.uid] ?: it.permission)
+                            else it
                         }
-                        shown.map { it.copy(permission = permissions[it.uid] ?: it.permission) }
                     }
                     if (clients === shown && !updatingPermissions && refreshJob?.isActive != true) {
                         clients = refreshed
@@ -476,78 +546,200 @@ class MainActivity : LocalizedActivity() {
                 if(query.isNotEmpty()) Box(Modifier.clickable { query="" }) { Glyph("close",muted(),18) }
             }
         }
-        item {
-            FilterOptions(AppFilter.entries, appFilter, { stringResource(it.label) }) { appFilter = it }
+        item { AppScopeSelector() }
+        val scoped = clients.filter(appScope::includes)
+        val list = scoped.filter {
+            appFilter.includes(it) && (it.name.contains(query, true) || it.pkg.contains(query, true))
         }
-        val list = clients.filter { appFilter.includes(it) && (it.name.contains(query,true) || it.pkg.contains(query,true)) }
         val selected = selection
+        val serviceMode = service?.launchMode
         item {
             Row(
                 Modifier.fillMaxWidth().padding(start = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Label(if (loadFailed) stringResource(R.string.ms_load_failed)
-                    else stringResource(R.string.ms_authorization_summary, clients.count { it.granted }, clients.size),
-                    14, muted(), modifier = Modifier.weight(1f).clickable { reload() })
-                if (!selected.isNullOrEmpty()) {
+                val error = clientLoadError
+                Label(when {
+                    error != null -> stringResource(error)
+                    loadingClients && clients.isEmpty() -> stringResource(R.string.ms_loading_apps)
+                    else -> stringResource(R.string.ms_authorization_summary, scoped.count { it.granted }, scoped.size)
+                }, 14, muted(), modifier = Modifier.weight(1f).clickable { reload() })
+                AppStatusFilterButton()
+            }
+            if (!selected.isNullOrEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.CenterEnd) {
                     Action(stringResource(R.string.ms_batch_revoke_count, selected.size), danger = true) {
                         if (!updatingPermissions) openSheet(Sheet.BATCH_REVOKE)
                     }
                 }
             }
         }
-        if (list.isEmpty() && !loadFailed) item {
-            Label(stringResource(if (query.isBlank() && appFilter == AppFilter.ALL) R.string.ms_clients_empty else R.string.ms_search_empty),
-                16, muted(), modifier = Modifier.padding(8.dp))
+        if (list.isEmpty() && clientLoadError == null && !loadingClients) item {
+            val emptyMessage = if (query.isBlank() && appFilter == AppFilter.ALL && appScope == AppScope.SUPPORTED) {
+                R.string.ms_clients_empty
+            } else R.string.ms_search_empty
+            Label(stringResource(emptyMessage), 16, muted(), modifier = Modifier.padding(8.dp))
         }
         items(list,key={"${it.uid}/${it.pkg}"}) { c ->
-            val isSelected = selected?.contains(c.uid) == true
+            val isSelected = c.granted && selected?.contains(c.uid) == true
             val row = Modifier.fillMaxWidth().clip(cardShape)
                 .background(if (isSelected) accent().copy(alpha = .12f) else paper())
                 .then(if (isSelected) Modifier else Modifier.hdrOptionFill(LocalGlassHdr.current))
-            Row((if (selected == null) row else row.toggleable(isSelected, enabled = c.granted, role = Role.Checkbox) { enabled ->
-                selection = selection?.let { if (enabled) it + c.uid else it - c.uid }
-            }).padding(16.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                if(c.icon!=null) Image(c.icon,null,Modifier.size(44.dp)) else Tile("app_grid",blue)
-                Column(Modifier.weight(1f)) {
-                    Label(c.name,17,weight=FontWeight.Medium,lines=1)
-                    Label(c.pkg,12,muted(),lines=2)
-                    if (c.permission == AppPermission.SESSION) Label(stringResource(R.string.ms_temporary_grant), 12, accent())
-                    if(c.uid/100000!=0) Label(stringResource(R.string.ms_user_number, c.uid / 100000),12,accent())
+            val rowInteraction = if (selected != null && c.supportsAuthorization) {
+                row.toggleable(isSelected, enabled = c.granted, role = Role.Checkbox) { enabled ->
+                    selection = selection?.let { if (enabled) it + c.uid else it - c.uid }
                 }
-                if (selected != null) {
+            } else row
+            Row(rowInteraction.padding(16.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                val appInfo = Modifier.weight(1f)
+                val appInfoInteraction = if (selected == null && c.supportsAuthorization) {
+                    val accessOptions = stringResource(R.string.ms_app_access_options)
+                    val openAccess = { openSheet(Sheet.APP_ACCESS, app = c) }
+                    appInfo.pointerInput(c.uid, c.pkg, c.name) {
+                        detectTapGestures(onLongPress = { openAccess() })
+                    }.semantics {
+                        onLongClick(label = accessOptions) {
+                            openAccess()
+                            true
+                        }
+                    }
+                } else appInfo
+                Row(appInfoInteraction, verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AppRowIcon(c.app)
+                    Column {
+                        Label(c.name,17,weight=FontWeight.Medium,lines=1)
+                        Label(c.pkg,12,muted(),lines=2)
+                        if (!c.supportsAuthorization) {
+                            Label(stringResource(R.string.ms_app_authorization_unsupported), 12, muted())
+                        } else if (c.granted && serviceMode != null) {
+                            Label(stringResource(R.string.ms_app_authorization_source, serviceMode), 12, accent())
+                            if (c.permission == AppPermission.SESSION) Label(stringResource(R.string.ms_temporary_grant), 12, accent())
+                        }
+                        if(c.uid/100000!=0) Label(stringResource(R.string.ms_user_number, c.uid / 100000),12,accent())
+                    }
+                }
+                if (!c.supportsAuthorization) {
+                    if (selected == null) {
+                        val color = if (updatingPermissions) muted() else accent()
+                        Box(
+                            Modifier.widthIn(max = 136.dp).heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(color.copy(alpha = .10f))
+                                .clickable(enabled = !updatingPermissions, role = Role.Button) {
+                                    setAppAccess(c, true)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Label(stringResource(R.string.ms_app_access_try), 13, color, FontWeight.Medium)
+                        }
+                    }
+                } else if (selected != null) {
                     Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                         if (isSelected) Glyph("check", accent(), 20)
                         else Box(Modifier.size(20.dp).border(1.5.dp, muted().copy(alpha = if (c.granted) 1f else .3f), CircleShape))
                     }
-                } else Switch(c.granted,c.name) { enabled ->
-                    if (updatingPermissions) return@Switch
-                    updatingPermissions = true
-                    lifecycleScope.launch {
-                        try {
-                            withContext(Dispatchers.IO) {
-                                AuthorizationManager.setGranted(c.uid,enabled)
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            toast(getString(R.string.ms_permission_update_failed))
-                        } finally {
-                            updatingPermissions = false
-                            reload()
-                        }
-                    }
+                } else Switch(c.granted, c.name) { enabled ->
+                    setAppAccess(c, enabled)
                 }
             }
         }
     }
 
+    private fun setAppAccess(client: Client, enabled: Boolean) {
+        if (updatingPermissions) return
+        val binder = MonetSU.getBinder() ?: run {
+            toast(getString(R.string.ms_permission_update_failed))
+            return
+        }
+        updatingPermissions = true
+        lifecycleScope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    AuthorizationManager.setGranted(binder, client.uid, client.pkg, enabled)
+                }
+                if (!updated) {
+                    toast(getString(R.string.ms_app_access_try_unavailable))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                toast(getString(R.string.ms_permission_update_failed))
+            } finally {
+                updatingPermissions = false
+                reload()
+            }
+        }
+    }
+
+    @Composable
+    private fun AppAccessOptions(target: Client, close: () -> Unit) {
+        val client = clients.firstOrNull { it.pkg == target.pkg && it.uid == target.uid && it.supportsAuthorization }
+        val rootManagers = remember {
+            listOf("com.topjohnwu.magisk", "me.weishu.kernelsu", "me.bmax.apatch")
+                .mapNotNull(packageManager::getLaunchIntentForPackage)
+        }
+        Column {
+            Label(target.name, 17, weight = FontWeight.Medium)
+            Label(target.pkg, 13, muted())
+        }
+        Block {
+            if (client != null) {
+                val title = if (client.shizukuCompatible) stringResource(R.string.ms_app_access_compat) else "MonetSU"
+                Line(title, stringResource(if (client.granted) R.string.ms_app_access_revoke else R.string.ms_app_access_grant)) {
+                    if (!updatingPermissions) {
+                        setAppAccess(client, !client.granted)
+                        close()
+                    }
+                }
+                Rule()
+            }
+            Line("Root", stringResource(R.string.ms_app_access_root)) {
+                val launch = when (rootManagers.size) {
+                    0 -> null
+                    1 -> rootManagers.single()
+                    else -> Intent.createChooser(rootManagers.first(), getString(R.string.ms_app_access_options))
+                        .putExtra(Intent.EXTRA_INITIAL_INTENTS, rootManagers.drop(1).toTypedArray())
+                }
+                if (openAccessManager(launch, R.string.ms_app_access_root_missing)) close()
+            }
+        }
+    }
+
+    private fun openAccessManager(launch: Intent?, failure: Int): Boolean {
+        if (launch != null) {
+            try {
+                startActivity(launch)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // The manager may have been removed while the sheet was open.
+            } catch (_: SecurityException) {
+                // A work profile can block launching an external manager.
+            }
+        }
+        toast(getString(failure))
+        return false
+    }
+
+    @Composable
+    private fun AppRowIcon(app: ApplicationInfo) {
+        val icon by produceState<ImageBitmap?>(null, app.uid, app.packageName, app.sourceDir) {
+            value = withContext(AppIconCache.dispatcher()) {
+                runCatching {
+                    AppIconCache.getOrLoadBitmap(this@MainActivity, app, app.uid / 100000, 120)?.asImageBitmap()
+                }.getOrNull()
+            }
+        }
+        icon?.let { Image(it, null, Modifier.size(44.dp)) } ?: Tile("app_grid", blue)
+    }
+
     private fun revokeSelection() {
         val uids = selection.orEmpty()
         val binder = MonetSU.getBinder() ?: return
-        val targets = clients.filter { it.uid in uids }.groupBy { it.uid }
+        val targets = clients.filter { it.supportsAuthorization && it.uid in uids }.groupBy { it.uid }
             .mapValues { (_, sameUid) -> sameUid.map { it.pkg }.toSet() }
         if (targets.isEmpty() || updatingPermissions) return
         selection = null
@@ -757,6 +949,76 @@ class MainActivity : LocalizedActivity() {
     }
 
     @Composable
+    private fun AppScopeSelector() {
+        val segmentShape = RoundedCornerShape(13.dp)
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+                .background(paper(), RoundedCornerShape(16.dp))
+                .padding(3.dp)
+                .selectableGroup()
+        ) {
+            AppScope.entries.forEach { scope ->
+                val selected = scope == appScope
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp)
+                        .clip(segmentShape)
+                        .background(if (selected) accent().copy(alpha = .13f) else Color.Transparent)
+                        .selectable(selected, role = Role.RadioButton) {
+                            if (scope != appScope) {
+                                appScope = scope
+                                appFilter = AppFilter.ALL
+                                selection = null
+                                clients = emptyList()
+                                reload()
+                            }
+                        }
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        stringResource(scope.label),
+                        style = TextStyle(
+                            color = if (selected) accent() else muted(),
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                        ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun AppStatusFilterButton() {
+        val active = appFilter != AppFilter.ALL
+        val title = stringResource(R.string.ms_app_status_filter)
+        val label = if (active) stringResource(appFilter.label) else title
+        val color = if (active) accent() else muted()
+        Box(
+            Modifier.widthIn(max = 160.dp).heightIn(min = 44.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button) { openSheet(Sheet.APP_STATUS_FILTER) }
+                .then(if (active) Modifier.semantics { contentDescription = title } else Modifier)
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                Modifier.background(if (active) color.copy(alpha = .13f) else paper(), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Label(label, 13, color, FontWeight.Medium, Modifier.weight(1f, fill = false), lines = 2)
+                Glyph("chevron_down", color, 14)
+            }
+        }
+    }
+
+    @Composable
     private fun <T> ChoiceOptions(
         options: List<T>,
         selected: T,
@@ -780,14 +1042,14 @@ class MainActivity : LocalizedActivity() {
         }
     }
 
-    private fun openSheet(sheet: Sheet, document: String? = null) {
+    private fun openSheet(sheet: Sheet, document: String? = null, app: Client? = null) {
         val replacesDialog = detailPage != null
         detailPage?.back?.dispose()
         // Register as soon as the dialog opens, including a swipe before its first frame.
         val back = BackMotion(animateEntrance = true) {
             if (document == null) dismissSheet() else openSheet(sheet)
         }
-        detailPage = DetailPage(sheet, document, replacesDialog, back)
+        detailPage = DetailPage(sheet, document, replacesDialog, back, app)
         onBackPressedDispatcher.addCallback(this, back)
     }
 
@@ -905,6 +1167,13 @@ class MainActivity : LocalizedActivity() {
                                 bootMode = mode
                             }
                             Label(stringResource(bootMode.hint), 15, muted())
+                        }
+                        Sheet.APP_ACCESS -> page.app?.let { AppAccessOptions(it, close) }
+                        Sheet.APP_STATUS_FILTER -> {
+                            ChoiceOptions(AppFilter.entries, appFilter, { stringResource(it.label) }) { filter ->
+                                appFilter = filter
+                                close()
+                            }
                         }
                         Sheet.BATCH_REVOKE -> {
                             Label(stringResource(R.string.ms_batch_revoke_hint, selection.orEmpty().size), 15, muted())
