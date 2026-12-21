@@ -21,6 +21,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ProviderInfo;
 import android.content.pm.UserInfo;
 import android.ddm.DdmHandleAppName;
 import android.os.Binder;
@@ -474,7 +475,7 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
             LOGGER.e(tr, "Failed to add %d:%s to power save temp whitelist", userId, packageName);
         }
 
-        String name = packageName + (MANAGER_APPLICATION_ID.equals(packageName) ? ".monetsu" : ".shizuku");
+        String name = clientProvider(packageName, userId);
         IContentProvider provider = null;
 
         /*
@@ -533,6 +534,24 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
                 }
             }
         }
+    }
+
+    private static String clientProvider(String packageName, int userId) {
+        String nativeAuthority = packageName + ".monetsu";
+        if (MANAGER_APPLICATION_ID.equals(packageName)) return nativeAuthority;
+
+        String binderPermission = "android.permission.INTERACT_ACROSS_USERS_FULL";
+        PackageInfo info = PackageManagerApis.getPackageInfoNoThrow(packageName, PackageManager.GET_PROVIDERS, userId);
+        if (info != null && info.providers != null) {
+            for (ProviderInfo provider : info.providers) {
+                if (provider.enabled && provider.exported && nativeAuthority.equals(provider.authority)
+                        && binderPermission.equals(provider.readPermission)
+                        && binderPermission.equals(provider.writePermission)) {
+                    return nativeAuthority;
+                }
+            }
+        }
+        return packageName + ".shizuku";
     }
 
     // ------ Sui only ------
