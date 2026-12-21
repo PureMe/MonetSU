@@ -95,6 +95,17 @@ class BootStartupJob : JobService() {
         private const val ATTEMPTS = "startup_boot_attempt_count"
         private const val MAX_ATTEMPTS = 3
 
+        internal fun restoreBootReceiver(context: Context) {
+            val receiver = receiver(context)
+            val packages = context.packageManager
+            // Earlier versions disabled the receiver when boot startup was off.
+            // Its handler now reads the mode before scheduling any work.
+            if (packages.getComponentEnabledSetting(receiver) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+                packages.setComponentEnabledSetting(receiver, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                    PackageManager.DONT_KILL_APP)
+            }
+        }
+
         internal fun currentMode(context: Context): BootMode {
             val legacy = if (context.packageManager.getComponentEnabledSetting(receiver(context)) ==
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED) BootMode.BROADCAST else BootMode.OFF
@@ -104,10 +115,7 @@ class BootStartupJob : JobService() {
 
         internal fun setMode(context: Context, mode: BootMode) {
             if (currentMode(context) == mode) return
-            val state = if (mode != BootMode.OFF) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             MonetSUSettings.getPreferences().edit().putString(BOOT_MODE, mode.name).apply()
-            context.packageManager.setComponentEnabledSetting(receiver(context), state, PackageManager.DONT_KILL_APP)
             cancel(context)
         }
 
