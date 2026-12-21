@@ -1,5 +1,0 @@
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/monet_sky" />
-    <foreground android:drawable="@drawable/ic_monochrome" />
-    <monochrome android:drawable="@drawable/ic_monochrome" />
-</adaptive-icon>

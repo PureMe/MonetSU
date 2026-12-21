@@ -1,7 +1,7 @@
 // Modified for MonetSU by MonetCarlos. See NOTICE.
 package com.monetcarlos.monetsu.manager;
 
-import android.app.ActivityThread;
+import android.app.UiModeManager;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
@@ -16,7 +16,6 @@ import java.lang.annotation.Retention;
 import java.util.Locale;
 
 import com.monetcarlos.monetsu.manager.utils.EmptySharedPreferencesImpl;
-import com.monetcarlos.monetsu.manager.utils.EnvironmentUtils;
 
 import static java.lang.annotation.RetentionPolicy.SOURCE;
 
@@ -87,11 +86,26 @@ public class MonetSUSettings {
 
     @AppCompatDelegate.NightMode
     public static int getNightMode() {
-        int defValue = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
-        if (EnvironmentUtils.isWatch(ActivityThread.currentActivityThread().getApplication())) {
-            defValue = AppCompatDelegate.MODE_NIGHT_YES;
-        }
-        return getPreferences().getInt(NIGHT_MODE, defValue);
+        int mode = getPreferences().getInt(NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+        return switch (mode) {
+            case AppCompatDelegate.MODE_NIGHT_NO, AppCompatDelegate.MODE_NIGHT_YES -> mode;
+            default -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+        };
+    }
+
+    public static void setNightMode(Context context, @AppCompatDelegate.NightMode int mode) {
+        getPreferences().edit().putInt(NIGHT_MODE, mode).apply();
+        applyNightMode(context);
+    }
+
+    public static void applyNightMode(Context context) {
+        int platformMode = switch (getNightMode()) {
+            case AppCompatDelegate.MODE_NIGHT_NO -> UiModeManager.MODE_NIGHT_NO;
+            case AppCompatDelegate.MODE_NIGHT_YES -> UiModeManager.MODE_NIGHT_YES;
+            // For an application override, AUTO clears the override and inherits the system mode.
+            default -> UiModeManager.MODE_NIGHT_AUTO;
+        };
+        context.getSystemService(UiModeManager.class).setApplicationNightMode(platformMode);
     }
 
     public static Locale getLocale() {

@@ -2,9 +2,7 @@
 package com.monetcarlos.monetsu.manager
 
 import android.app.Application
-import android.content.Context
 import android.os.Build
-import androidx.appcompat.app.AppCompatDelegate
 import com.topjohnwu.superuser.Shell
 import com.monetcarlos.monetsu.manager.ktx.logd
 import org.lsposed.hiddenapibypass.HiddenApiBypass
@@ -30,16 +28,12 @@ class MonetSUApplication : Application() {
         }
     }
 
-    private fun init(context: Context?) {
-        MonetSUSettings.initialize(context)
-        LocaleDelegate.defaultLocale = MonetSUSettings.getLocale()
-        AppCompatDelegate.setDefaultNightMode(MonetSUSettings.getNightMode())
-    }
-
     override fun onCreate() {
         super.onCreate()
         application = this
-        init(this)
+        MonetSUSettings.initialize(this)
+        LocaleDelegate.defaultLocale = MonetSUSettings.getLocale()
+        MonetSUSettings.applyNightMode(this)
     }
 
 }

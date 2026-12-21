@@ -51,13 +51,22 @@ internal val cardShape = RoundedCornerShape(24.dp)
     Column(Modifier.fillMaxWidth().clip(cardShape).background(paper()), content = content)
 }
 
-@Composable internal fun Rule() = Box(Modifier.padding(start = 66.dp).fillMaxWidth().height(.6.dp)
+@Composable internal fun Rule() = Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(.6.dp)
     .background(colorResource(R.color.divider)))
 
-@Composable internal fun Line(icon:String, tint: Color, title:String, detail:String = "", click:()->Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick=click).padding(horizontal=16.dp, vertical=15.dp),
-        verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(13.dp)) {
-        Tile(icon,tint)
+@Composable
+internal fun Line(
+    title: String,
+    detail: String = "",
+    leading: (@Composable () -> Unit)? = null,
+    click: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = click).padding(horizontal = 16.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        leading?.invoke()
         Column(Modifier.weight(1f)) {
             Label(title,17,weight=FontWeight.Medium)
             if (detail.isNotBlank()) Label(detail,13,muted())
