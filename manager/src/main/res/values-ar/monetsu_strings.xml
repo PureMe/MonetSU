@@ -167,7 +167,7 @@
     <string name="ms_scope_supported">يدعم التفويض</string>
     <string name="ms_scope_all">كل التطبيقات</string>
     <string name="ms_scope_system">تطبيقات النظام</string>
-    <string name="ms_app_authorization_unsupported">التفويض غير مدعوم</string>
+    <string name="ms_app_authorization_unsupported">لم تُكتشف واجهة أذونات متوافقة</string>
     <string name="ms_app_authorization_source">تفويض MonetSU · %1$s</string>
     <string name="ms_loading_apps">جارٍ تحميل التطبيقات…</string>
     <string name="ms_app_inventory_restart">أعد تشغيل خدمة MonetSU لعرض جميع التطبيقات المثبتة.</string>
@@ -228,5 +228,22 @@
     <string name="ms_app_access_root">فتح مدير صلاحيات Root على الجهاز</string>
     <string name="ms_app_access_root_missing">مدير صلاحيات Root غير متاح</string>
     <string name="ms_app_access_try">محاولة منح الإذن</string>
-    <string name="ms_app_access_try_unavailable">تعذر منح الإذن. لم يُكتشف دعم متوافق مع MonetSU أو Shizuku</string>
+    <string name="ms_app_access_try_unavailable">لم تُكتشف واجهة MonetSU أو Shizuku لهذا التطبيق. إذا كان يوفر وضع ADB، فافتحه واتبع إرشادات التفعيل</string>
+    <string name="ms_adb_service_running">خدمة ADB المستقلة قيد التشغيل</string>
+    <string name="ms_adb_service_stopped">خدمة ADB المستقلة متوقفة</string>
+    <string name="ms_adb_service_unknown">حالة خدمة ADB المستقلة غير متاحة</string>
+    <string name="ms_adb_activation">التفعيل بأمر ADB</string>
+    <string name="ms_adb_activation_package">اسم حزمة التطبيق</string>
+    <string name="ms_adb_activation_hint">أدخل اسم حزمة تطبيق يدعم التشغيل المستقل عبر ADB</string>
+    <string name="ms_adb_activation_needs_shell">ابدأ MonetSU في وضع ADB أولاً</string>
+    <string name="ms_adb_activation_unsupported">يتطلب هذا الإصدار اتباع تعليمات التفعيل في التطبيق</string>
+    <string name="ms_adb_activation_starting">جارٍ بدء خدمة ADB</string>
+    <string name="ms_adb_activation_failed">تعذر تفعيل التطبيق عبر ADB</string>
+    <string name="ms_adb_activation_open_app">فتح التطبيق</string>
+    <string name="ms_adb_activation_unregistered">لا تتوفر طريقة تفعيل عبر ADB لاسم الحزمة هذا</string>
+    <string name="ms_adb_activation_not_installed">هذا التطبيق غير مثبت</string>
+    <string name="ms_adb_service_stop">إيقاف خدمة ADB المستقلة</string>
+    <string name="ms_adb_service_stop_hint">هل تريد إيقاف خدمة ADB المستقلة لتطبيق %1$s؟</string>
+    <string name="ms_adb_service_keep">متابعة التشغيل</string>
+    <string name="ms_adb_service_stop_failed">تعذر إيقاف خدمة ADB المستقلة</string>
 </resources>

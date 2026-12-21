@@ -167,7 +167,7 @@
     <string name="ms_scope_supported">Compatible apps</string>
     <string name="ms_scope_all">All apps</string>
     <string name="ms_scope_system">System apps</string>
-    <string name="ms_app_authorization_unsupported">Authorization unsupported</string>
+    <string name="ms_app_authorization_unsupported">No compatible authorization interface detected</string>
     <string name="ms_app_authorization_source">MonetSU authorized · %1$s</string>
     <string name="ms_loading_apps">Loading apps…</string>
     <string name="ms_app_inventory_restart">Restart the MonetSU service to view all installed apps.</string>
@@ -228,5 +228,22 @@
     <string name="ms_app_access_root">Open the device’s Root manager</string>
     <string name="ms_app_access_root_missing">Root manager unavailable</string>
     <string name="ms_app_access_try">Try granting access</string>
-    <string name="ms_app_access_try_unavailable">Access unavailable. No compatible MonetSU or Shizuku integration was detected</string>
+    <string name="ms_app_access_try_unavailable">This app has no detected MonetSU or Shizuku interface. If it has an ADB mode, open the app and follow its activation instructions</string>
+    <string name="ms_adb_service_running">Independent ADB service running</string>
+    <string name="ms_adb_service_stopped">Independent ADB service stopped</string>
+    <string name="ms_adb_service_unknown">Independent ADB status unavailable</string>
+    <string name="ms_adb_activation">ADB command activation</string>
+    <string name="ms_adb_activation_package">App package name</string>
+    <string name="ms_adb_activation_hint">Enter the package name of an app with a supported independent ADB launcher</string>
+    <string name="ms_adb_activation_needs_shell">Start MonetSU in ADB mode first</string>
+    <string name="ms_adb_activation_unsupported">This version requires the app’s own activation instructions</string>
+    <string name="ms_adb_activation_starting">Starting ADB service</string>
+    <string name="ms_adb_activation_failed">Could not activate the app via ADB</string>
+    <string name="ms_adb_activation_open_app">Open app</string>
+    <string name="ms_adb_activation_unregistered">No ADB launcher is available for this package name</string>
+    <string name="ms_adb_activation_not_installed">This app is not installed</string>
+    <string name="ms_adb_service_stop">Stop independent ADB service</string>
+    <string name="ms_adb_service_stop_hint">Stop the independent ADB service for %1$s?</string>
+    <string name="ms_adb_service_keep">Keep running</string>
+    <string name="ms_adb_service_stop_failed">Could not stop the independent ADB service</string>
 </resources>

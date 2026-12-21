@@ -167,7 +167,7 @@
     <string name="ms_scope_supported">支援授權</string>
     <string name="ms_scope_all">全部應用程式</string>
     <string name="ms_scope_system">系統應用程式</string>
-    <string name="ms_app_authorization_unsupported">不支援授權</string>
+    <string name="ms_app_authorization_unsupported">未偵測到相容的授權介面</string>
     <string name="ms_app_authorization_source">MonetSU 授權 · %1$s</string>
     <string name="ms_loading_apps">正在載入應用程式…</string>
     <string name="ms_app_inventory_restart">重新啟動 MonetSU 服務後可查看所有已安裝的應用程式</string>
@@ -228,5 +228,22 @@
     <string name="ms_app_access_root">開啟裝置的 Root 管理員</string>
     <string name="ms_app_access_root_missing">無法開啟 Root 管理員</string>
     <string name="ms_app_access_try">嘗試授權</string>
-    <string name="ms_app_access_try_unavailable">未偵測到相容的 MonetSU 或 Shizuku 介面，無法授權</string>
+    <string name="ms_app_access_try_unavailable">未偵測到此應用程式接入 MonetSU 或 Shizuku。如果它提供 ADB 模式，請開啟該應用程式並依照畫面指示啟用</string>
+    <string name="ms_adb_service_running">獨立 ADB 服務執行中</string>
+    <string name="ms_adb_service_stopped">獨立 ADB 服務未啟動</string>
+    <string name="ms_adb_service_unknown">無法讀取獨立 ADB 狀態</string>
+    <string name="ms_adb_activation">ADB 指令啟用</string>
+    <string name="ms_adb_activation_package">應用程式套件名稱</string>
+    <string name="ms_adb_activation_hint">輸入已支援獨立 ADB 啟用的應用程式套件名稱</string>
+    <string name="ms_adb_activation_needs_shell">請先使用 ADB 模式啟動 MonetSU</string>
+    <string name="ms_adb_activation_unsupported">目前版本請開啟應用程式並依照指引啟用</string>
+    <string name="ms_adb_activation_starting">正在啟動 ADB 服務</string>
+    <string name="ms_adb_activation_failed">無法透過 ADB 啟用此應用程式</string>
+    <string name="ms_adb_activation_open_app">開啟應用程式</string>
+    <string name="ms_adb_activation_unregistered">此套件名稱尚無支援的 ADB 啟用方式</string>
+    <string name="ms_adb_activation_not_installed">尚未安裝此應用程式</string>
+    <string name="ms_adb_service_stop">關閉獨立 ADB 服務</string>
+    <string name="ms_adb_service_stop_hint">要關閉 %1$s 的獨立 ADB 服務嗎？</string>
+    <string name="ms_adb_service_keep">保持執行</string>
+    <string name="ms_adb_service_stop_failed">無法關閉獨立 ADB 服務</string>
 </resources>

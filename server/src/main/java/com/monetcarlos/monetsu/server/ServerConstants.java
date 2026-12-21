@@ -14,5 +14,9 @@ public class ServerConstants {
     public static final int BINDER_TRANSACTION_CLEAR_RUNTIME_LOG = 10003;
     public static final int BINDER_TRANSACTION_ROOT_DROPPED = 10004;
     public static final int BINDER_TRANSACTION_GET_INSTALLED_APPLICATIONS = 10005;
+    public static final int BINDER_TRANSACTION_START_SCENE_ADB = 10006;
+    public static final int BINDER_TRANSACTION_ADB_APP_STATUS = 10007;
+    public static final int BINDER_TRANSACTION_START_ADB_APP = 10008;
+    public static final int BINDER_TRANSACTION_STOP_ADB_APP = 10009;
     public static final int FLAG_SESSION_ALLOWED = 1 << 16;
 }

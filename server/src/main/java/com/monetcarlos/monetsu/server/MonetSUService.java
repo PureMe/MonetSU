@@ -418,6 +418,39 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
     @Override
     public boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
         //LOGGER.d("transact: code=%d, calling uid=%d", code, Binder.getCallingUid());
+        if (code == ServerConstants.BINDER_TRANSACTION_START_SCENE_ADB ||
+                code == ServerConstants.BINDER_TRANSACTION_START_ADB_APP) {
+            enforceManagerPermission("startAdbApp");
+            data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            int userId = UserHandleCompat.getUserId(Binder.getCallingUid());
+            IndependentAdbApp app = code == ServerConstants.BINDER_TRANSACTION_START_SCENE_ADB
+                    ? IndependentAdbApp.SCENE : IndependentAdbApp.forPackage(data.readString());
+            IndependentAdbApp.Result result = app == null
+                    ? IndependentAdbApp.Result.UNSUPPORTED : app.start(userId);
+            reply.writeNoException();
+            reply.writeString(result.name());
+            return true;
+        }
+        if (code == ServerConstants.BINDER_TRANSACTION_ADB_APP_STATUS) {
+            enforceManagerPermission("getAdbAppStatus");
+            data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            IndependentAdbApp app = IndependentAdbApp.forPackage(data.readString());
+            int userId = UserHandleCompat.getUserId(Binder.getCallingUid());
+            Boolean running = app == null ? null : app.runningStatus(userId);
+            reply.writeNoException();
+            reply.writeInt(running == null ? -1 : running ? 1 : 0);
+            return true;
+        }
+        if (code == ServerConstants.BINDER_TRANSACTION_STOP_ADB_APP) {
+            enforceManagerPermission("stopAdbApp");
+            data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            IndependentAdbApp app = IndependentAdbApp.forPackage(data.readString());
+            int userId = UserHandleCompat.getUserId(Binder.getCallingUid());
+            boolean stopped = app != null && app.stop(userId);
+            reply.writeNoException();
+            reply.writeBoolean(stopped);
+            return true;
+        }
         if (code == ServerConstants.BINDER_TRANSACTION_ROOT_DROPPED) {
             enforceManagerPermission("getStartupIdentity");
             data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);

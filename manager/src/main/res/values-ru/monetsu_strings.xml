@@ -167,7 +167,7 @@
     <string name="ms_scope_supported">Совместимые</string>
     <string name="ms_scope_all">Все приложения</string>
     <string name="ms_scope_system">Системные приложения</string>
-    <string name="ms_app_authorization_unsupported">Авторизация не поддерживается</string>
+    <string name="ms_app_authorization_unsupported">Совместимый интерфейс доступа не найден</string>
     <string name="ms_app_authorization_source">Доступ через MonetSU · %1$s</string>
     <string name="ms_loading_apps">Загрузка приложений…</string>
     <string name="ms_app_inventory_restart">Перезапустите службу MonetSU, чтобы увидеть все установленные приложения.</string>
@@ -228,5 +228,22 @@
     <string name="ms_app_access_root">Открыть менеджер Root на устройстве</string>
     <string name="ms_app_access_root_missing">Менеджер Root недоступен</string>
     <string name="ms_app_access_try">Попробовать выдать доступ</string>
-    <string name="ms_app_access_try_unavailable">Доступ не выдан. Совместимая поддержка MonetSU или Shizuku не обнаружена</string>
+    <string name="ms_app_access_try_unavailable">У приложения не найден интерфейс MonetSU или Shizuku. Если приложение поддерживает режим ADB, откройте его и следуйте инструкциям по активации</string>
+    <string name="ms_adb_service_running">Отдельная служба ADB запущена</string>
+    <string name="ms_adb_service_stopped">Отдельная служба ADB остановлена</string>
+    <string name="ms_adb_service_unknown">Статус отдельной службы ADB недоступен</string>
+    <string name="ms_adb_activation">Активация через ADB</string>
+    <string name="ms_adb_activation_package">Имя пакета приложения</string>
+    <string name="ms_adb_activation_hint">Введите имя пакета приложения с поддержкой отдельной активации ADB</string>
+    <string name="ms_adb_activation_needs_shell">Сначала запустите MonetSU в режиме ADB</string>
+    <string name="ms_adb_activation_unsupported">Для этой версии следуйте инструкциям по активации в самом приложении</string>
+    <string name="ms_adb_activation_starting">Запуск службы ADB</string>
+    <string name="ms_adb_activation_failed">Не удалось активировать приложение через ADB</string>
+    <string name="ms_adb_activation_open_app">Открыть приложение</string>
+    <string name="ms_adb_activation_unregistered">Для этого имени пакета способ активации ADB недоступен</string>
+    <string name="ms_adb_activation_not_installed">Это приложение не установлено</string>
+    <string name="ms_adb_service_stop">Остановить отдельную службу ADB</string>
+    <string name="ms_adb_service_stop_hint">Остановить отдельную службу ADB для приложения %1$s?</string>
+    <string name="ms_adb_service_keep">Продолжить работу</string>
+    <string name="ms_adb_service_stop_failed">Не удалось остановить отдельную службу ADB</string>
 </resources>

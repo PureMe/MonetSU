@@ -3,8 +3,12 @@ package com.monetcarlos.monetsu.manager
 import android.app.ActivityManager
 import android.content.*
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Parcel
+import android.os.Process
+import android.os.UserHandle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.addCallback
@@ -70,6 +74,8 @@ import com.monetcarlos.monetsu.manager.shell.ShellTutorialActivity
 import com.monetcarlos.monetsu.manager.starter.*
 import com.monetcarlos.monetsu.manager.utils.AppIconCache
 import com.monetcarlos.monetsu.server.ClientProvider
+import com.monetcarlos.monetsu.server.IndependentAdbApp
+import com.monetcarlos.monetsu.server.ServerConstants
 import kotlinx.coroutines.*
 
 private data class Client(
@@ -77,6 +83,8 @@ private data class Client(
     val app: ApplicationInfo,
     val permission: AppPermission?,
     val shizukuCompatible: Boolean,
+    val independentAdb: IndependentAdbApp?,
+    val independentAdbRunning: Boolean?,
 ) {
     val pkg get() = app.packageName
     val uid get() = app.uid
@@ -91,7 +99,7 @@ private enum class AppScope(@StringRes val label: Int) {
     SYSTEM(R.string.ms_scope_system);
 
     fun includes(client: Client) = when (this) {
-        SUPPORTED -> client.supportsAuthorization
+        SUPPORTED -> client.supportsAuthorization || client.independentAdbRunning == true
         ALL -> true
         SYSTEM -> client.isSystemApp
     }
@@ -132,6 +140,9 @@ private enum class Sheet(@StringRes val title: Int) {
     LICENSES(R.string.ms_licenses),
     APP_STATUS_FILTER(R.string.ms_app_status_filter),
     APP_ACCESS(R.string.ms_app_access_options),
+    APP_ACCESS_UNAVAILABLE(R.string.ms_app_authorization_unsupported),
+    ADB_ACTIVATION(R.string.ms_adb_activation),
+    ADB_STOP(R.string.ms_adb_service_stop),
     BATCH_REVOKE(R.string.ms_batch_revoke)
 }
 
@@ -198,7 +209,7 @@ class MainActivity : LocalizedActivity() {
         RuntimeLog.add(RuntimeLog.Level.WARNING, "Service disconnected")
         selection = null
         when (detailPage?.sheet) {
-            Sheet.BATCH_REVOKE, Sheet.APP_ACCESS -> dismissSheet()
+            Sheet.BATCH_REVOKE, Sheet.APP_ACCESS, Sheet.ADB_STOP -> dismissSheet()
             else -> Unit
         }
         reload()
@@ -208,6 +219,8 @@ class MainActivity : LocalizedActivity() {
     private val superMonet = "com.monetcarlos.supermonet"
     private val releases = android.net.Uri.parse("https://gitee.com/monetcarlos/super-monet-catalog/releases")
     private var hasSuperMonet by mutableStateOf(false)
+    private var activatingAdb by mutableStateOf(false)
+    private var stoppingAdb by mutableStateOf(false)
 
     private fun openWebLink(uri: android.net.Uri, label: String) {
         try {
@@ -256,15 +269,32 @@ class MainActivity : LocalizedActivity() {
                     val shizukuKeys = packages.filter(ClientProvider.SHIZUKU::isDeclaredBy).mapNotNull {
                         it.applicationInfo?.let { app -> app.uid to app.packageName }
                     }.toSet()
-                    val installed = if (scope == AppScope.SUPPORTED) supported else {
-                        (AuthorizationManager.getInstalledPackages().mapNotNull { it.applicationInfo } + supported)
-                            .distinctBy { it.uid to it.packageName }
+                    val additionalApps = if (scope == AppScope.SUPPORTED) {
+                        IndependentAdbApp.values().mapNotNull { app ->
+                            try {
+                                packageManager.getApplicationInfo(app.packageName, 0)
+                            } catch (_: PackageManager.NameNotFoundException) {
+                                null
+                            }
+                        }
+                    } else {
+                        AuthorizationManager.getInstalledPackages().mapNotNull { it.applicationInfo }
                     }
-                    installed.map { app ->
+                    (supported + additionalApps).distinctBy { it.uid to it.packageName }.map { app ->
                         val permission = permissions[app.uid].takeIf { (app.uid to app.packageName) in supportedKeys }
                         val name = runCatching { app.loadLabel(packageManager).toString() }
                             .getOrDefault(app.packageName)
-                        Client(name, app, permission, (app.uid to app.packageName) in shizukuKeys)
+                        val independent = if (UserHandle.getUserHandleForUid(app.uid) == Process.myUserHandle()) {
+                            IndependentAdbApp.forPackage(app.packageName)
+                        } else null
+                        Client(
+                            name,
+                            app,
+                            permission,
+                            (app.uid to app.packageName) in shizukuKeys,
+                            independent,
+                            independent?.let(::readIndependentAdbStatus),
+                        )
                     }.sortedBy { it.name.lowercase() }
                 }
                 selection = selection?.intersect(clients.filter { it.granted }.map { it.uid }.toSet())
@@ -458,6 +488,128 @@ class MainActivity : LocalizedActivity() {
     }
 
     @Composable
+    private fun AdbActivationOptions() {
+        var packageName by remember { mutableStateOf("") }
+        val placeholder = stringResource(R.string.ms_adb_activation_package)
+        Label(stringResource(R.string.ms_adb_activation_hint), 15, muted())
+        BasicTextField(
+            value = packageName,
+            onValueChange = { packageName = it },
+            modifier = Modifier.fillMaxWidth().background(canvasColor(), RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            textStyle = TextStyle(color = ink(), fontSize = 16.sp),
+            cursorBrush = SolidColor(accent()),
+            singleLine = true,
+            decorationBox = { field ->
+                if (packageName.isBlank()) Label(placeholder, 16, muted())
+                field()
+            },
+        )
+        Action(
+            stringResource(if (activatingAdb) R.string.ms_adb_activation_starting else R.string.ms_start),
+            Modifier.fillMaxWidth(),
+            primary = true,
+        ) {
+            val app = IndependentAdbApp.forPackage(packageName.trim())
+            if (app != null) {
+                lifecycleScope.launch { activateAdbApp(app) }
+            } else {
+                toast(getString(R.string.ms_adb_activation_unregistered))
+            }
+        }
+    }
+
+    private suspend fun activateAdbApp(app: IndependentAdbApp, client: Client? = null) {
+        if (activatingAdb || stoppingAdb) return
+        if (service?.uid != 2000) {
+            toast(getString(R.string.ms_adb_activation_needs_shell))
+            return
+        }
+        activatingAdb = true
+        try {
+            val result = withContext(Dispatchers.IO) {
+                adbAppRequest(app, ServerConstants.BINDER_TRANSACTION_START_ADB_APP) {
+                    IndependentAdbApp.Result.valueOf(checkNotNull(it.readString()))
+                } ?: IndependentAdbApp.Result.FAILED
+            }
+            when (result) {
+                IndependentAdbApp.Result.STARTED -> toast(getString(R.string.ms_adb_service_running))
+                IndependentAdbApp.Result.NEEDS_ADB -> toast(getString(R.string.ms_adb_activation_needs_shell))
+                IndependentAdbApp.Result.NOT_INSTALLED -> toast(getString(R.string.ms_adb_activation_not_installed))
+                IndependentAdbApp.Result.UNSUPPORTED -> {
+                    if (client != null && tab == 1 && detailPage == null) {
+                        openSheet(Sheet.APP_ACCESS_UNAVAILABLE, app = client)
+                    } else {
+                        toast(getString(R.string.ms_adb_activation_unsupported))
+                    }
+                }
+                IndependentAdbApp.Result.FAILED -> toast(getString(R.string.ms_adb_activation_failed))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            toast(getString(R.string.ms_adb_activation_failed))
+        } finally {
+            activatingAdb = false
+            if (client == null) reload()
+        }
+    }
+
+    private fun readIndependentAdbStatus(app: IndependentAdbApp): Boolean? {
+        return runCatching {
+            adbAppRequest(app, ServerConstants.BINDER_TRANSACTION_ADB_APP_STATUS) {
+                when (it.readInt()) {
+                    0 -> false
+                    1 -> true
+                    else -> null
+                }
+            }
+        }.getOrNull()
+    }
+
+    private fun stopIndependentAdb(app: IndependentAdbApp) {
+        if (activatingAdb || stoppingAdb) return
+        stoppingAdb = true
+        val confirmation = detailPage
+        lifecycleScope.launch {
+            try {
+                val stopped = withContext(Dispatchers.IO) {
+                    adbAppRequest(app, ServerConstants.BINDER_TRANSACTION_STOP_ADB_APP, Parcel::readBoolean)
+                }
+                if (stopped == true) {
+                    if (detailPage === confirmation) dismissSheet()
+                    toast(getString(R.string.ms_adb_service_stopped))
+                } else {
+                    toast(getString(R.string.ms_adb_service_stop_failed))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                toast(getString(R.string.ms_adb_service_stop_failed))
+            } finally {
+                stoppingAdb = false
+                reload()
+            }
+        }
+    }
+
+    private fun <T> adbAppRequest(app: IndependentAdbApp, transaction: Int, read: (Parcel) -> T): T? {
+        val binder = MonetSU.getBinder() ?: return null
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(MonetSUApiConstants.BINDER_DESCRIPTOR)
+            data.writeString(app.packageName)
+            if (!binder.transact(transaction, data, reply, 0)) return null
+            reply.readException()
+            read(reply)
+        } finally {
+            reply.recycle()
+            data.recycle()
+        }
+    }
+
+    @Composable
     private fun WirelessStartup(serviceRunning: Boolean) {
         val offline by OfflineAccess.connection.collectAsState()
         Label(stringResource(R.string.ms_wireless_debugging), 19, weight = FontWeight.SemiBold)
@@ -594,10 +746,11 @@ class MainActivity : LocalizedActivity() {
             Row(rowInteraction.padding(16.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 val appInfo = Modifier.weight(1f)
-                val appInfoInteraction = if (selected == null && c.supportsAuthorization) {
-                    val accessOptions = stringResource(R.string.ms_app_access_options)
-                    val openAccess = { openSheet(Sheet.APP_ACCESS, app = c) }
-                    appInfo.pointerInput(c.uid, c.pkg, c.name) {
+                val appInfoInteraction = if (selected == null && (c.supportsAuthorization || c.independentAdbRunning == true)) {
+                    val sheet = if (c.supportsAuthorization) Sheet.APP_ACCESS else Sheet.ADB_STOP
+                    val accessOptions = stringResource(sheet.title)
+                    val openAccess = { openSheet(sheet, app = c) }
+                    appInfo.pointerInput(c.uid, c.pkg, c.name, sheet) {
                         detectTapGestures(onLongPress = { openAccess() })
                     }.semantics {
                         onLongClick(label = accessOptions) {
@@ -617,6 +770,14 @@ class MainActivity : LocalizedActivity() {
                         } else if (c.granted && serviceMode != null) {
                             Label(stringResource(R.string.ms_app_authorization_source, serviceMode), 12, accent())
                             if (c.permission == AppPermission.SESSION) Label(stringResource(R.string.ms_temporary_grant), 12, accent())
+                        }
+                        if (c.independentAdb != null) {
+                            val status = when (c.independentAdbRunning) {
+                                true -> R.string.ms_adb_service_running
+                                false -> R.string.ms_adb_service_stopped
+                                null -> R.string.ms_adb_service_unknown
+                            }
+                            Label(stringResource(status), 12, if (c.independentAdbRunning == true) accent() else muted())
                         }
                         if(c.uid/100000!=0) Label(stringResource(R.string.ms_user_number, c.uid / 100000),12,accent())
                     }
@@ -662,7 +823,13 @@ class MainActivity : LocalizedActivity() {
                     AuthorizationManager.setGranted(binder, client.uid, client.pkg, enabled)
                 }
                 if (!updated) {
-                    toast(getString(R.string.ms_app_access_try_unavailable))
+                    if (!client.supportsAuthorization && tab == 1 && detailPage == null) {
+                        val independent = client.independentAdb
+                        if (independent != null) activateAdbApp(independent, client)
+                        else openSheet(Sheet.APP_ACCESS_UNAVAILABLE, app = client)
+                    } else {
+                        toast(getString(R.string.ms_permission_update_failed))
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -677,7 +844,7 @@ class MainActivity : LocalizedActivity() {
 
     @Composable
     private fun AppAccessOptions(target: Client, close: () -> Unit) {
-        val client = clients.firstOrNull { it.pkg == target.pkg && it.uid == target.uid && it.supportsAuthorization }
+        val client = clients.firstOrNull { it.pkg == target.pkg && it.uid == target.uid }
         val rootManagers = remember {
             listOf("com.topjohnwu.magisk", "me.weishu.kernelsu", "me.bmax.apatch")
                 .mapNotNull(packageManager::getLaunchIntentForPackage)
@@ -687,7 +854,7 @@ class MainActivity : LocalizedActivity() {
             Label(target.pkg, 13, muted())
         }
         Block {
-            if (client != null) {
+            if (client?.supportsAuthorization == true) {
                 val title = if (client.shizukuCompatible) stringResource(R.string.ms_app_access_compat) else "MonetSU"
                 Line(title, stringResource(if (client.granted) R.string.ms_app_access_revoke else R.string.ms_app_access_grant)) {
                     if (!updatingPermissions) {
@@ -695,6 +862,10 @@ class MainActivity : LocalizedActivity() {
                         close()
                     }
                 }
+                Rule()
+            }
+            if (client?.independentAdbRunning == true) {
+                Line(stringResource(R.string.ms_adb_service_stop)) { openSheet(Sheet.ADB_STOP, app = client) }
                 Rule()
             }
             Line("Root", stringResource(R.string.ms_app_access_root)) {
@@ -830,6 +1001,9 @@ class MainActivity : LocalizedActivity() {
                     Label(stringResource(R.string.ms_hdr_unavailable), 13, muted(),
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
                 }
+            }
+            Block {
+                Line(stringResource(R.string.ms_adb_activation)) { openSheet(Sheet.ADB_ACTIVATION) }
             }
             Block {
                 Line(stringResource(R.string.ms_boot_modes), stringResource(bootMode.label)) {
@@ -1169,6 +1343,28 @@ class MainActivity : LocalizedActivity() {
                             Label(stringResource(bootMode.hint), 15, muted())
                         }
                         Sheet.APP_ACCESS -> page.app?.let { AppAccessOptions(it, close) }
+                        Sheet.ADB_ACTIVATION -> AdbActivationOptions()
+                        Sheet.ADB_STOP -> page.app?.let { target ->
+                            Label(stringResource(R.string.ms_adb_service_stop_hint, target.name), 15, muted())
+                            target.independentAdb?.let { app ->
+                                Action(stringResource(R.string.ms_stop), Modifier.fillMaxWidth(), danger = true) {
+                                    stopIndependentAdb(app)
+                                }
+                            }
+                        }
+                        Sheet.APP_ACCESS_UNAVAILABLE -> {
+                            val target = page.app
+                            target?.let { Label(it.name, 17, weight = FontWeight.Medium) }
+                            if (target?.independentAdb != null) {
+                                Label(stringResource(R.string.ms_adb_activation_unsupported), 15, muted())
+                                Action(stringResource(R.string.ms_adb_activation_open_app), Modifier.fillMaxWidth()) {
+                                    if (openAccessManager(packageManager.getLaunchIntentForPackage(target.pkg),
+                                            R.string.ms_adb_activation_failed)) close()
+                                }
+                            } else {
+                                Label(stringResource(R.string.ms_app_access_try_unavailable), 15, muted())
+                            }
+                        }
                         Sheet.APP_STATUS_FILTER -> {
                             ChoiceOptions(AppFilter.entries, appFilter, { stringResource(it.label) }) { filter ->
                                 appFilter = filter
@@ -1337,7 +1533,11 @@ class MainActivity : LocalizedActivity() {
                             }
                         }
                     }
-                    Action(stringResource(R.string.ms_close), Modifier.fillMaxWidth(), click = close)
+                    Action(
+                        stringResource(if (current == Sheet.ADB_STOP) R.string.ms_adb_service_keep else R.string.ms_close),
+                        Modifier.fillMaxWidth(),
+                        click = close,
+                    )
                 }
                 if (scroll.canScrollBackward) {
                     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(18.dp)

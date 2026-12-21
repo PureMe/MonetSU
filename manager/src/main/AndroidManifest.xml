@@ -35,6 +35,8 @@
 
     <queries>
         <package android:name="com.monetcarlos.supermonet" />
+        <package android:name="com.omarea.vtools" />
+        <package android:name="me.piebridge.brevent" />
         <package android:name="com.topjohnwu.magisk" />
         <package android:name="me.weishu.kernelsu" />
         <package android:name="me.bmax.apatch" />

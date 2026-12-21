@@ -167,7 +167,7 @@
     <string name="ms_scope_supported">支持授权</string>
     <string name="ms_scope_all">全部应用</string>
     <string name="ms_scope_system">系统应用</string>
-    <string name="ms_app_authorization_unsupported">不支持授权</string>
+    <string name="ms_app_authorization_unsupported">未检测到兼容授权接口</string>
     <string name="ms_app_authorization_source">MonetSU 授权 · %1$s</string>
     <string name="ms_loading_apps">正在加载应用…</string>
     <string name="ms_app_inventory_restart">重启 MonetSU 服务后可查看所有已安装应用</string>
@@ -228,5 +228,22 @@
     <string name="ms_app_access_root">打开设备的 Root 管理器</string>
     <string name="ms_app_access_root_missing">无法打开 Root 管理器</string>
     <string name="ms_app_access_try">尝试授权</string>
-    <string name="ms_app_access_try_unavailable">未检测到兼容的 MonetSU 或 Shizuku 接口，无法授权</string>
+    <string name="ms_app_access_try_unavailable">未检测到此应用接入 MonetSU 或 Shizuku。如果它提供 ADB 模式，请打开该应用并按页面指引激活</string>
+    <string name="ms_adb_service_running">独立 ADB 服务运行中</string>
+    <string name="ms_adb_service_stopped">独立 ADB 服务未启动</string>
+    <string name="ms_adb_service_unknown">无法读取独立 ADB 状态</string>
+    <string name="ms_adb_activation">ADB 命令激活</string>
+    <string name="ms_adb_activation_package">应用包名</string>
+    <string name="ms_adb_activation_hint">输入已适配独立 ADB 激活的应用包名</string>
+    <string name="ms_adb_activation_needs_shell">请先使用 ADB 模式启动 MonetSU</string>
+    <string name="ms_adb_activation_unsupported">当前版本请打开应用并按它的指引激活</string>
+    <string name="ms_adb_activation_starting">正在启动 ADB 服务</string>
+    <string name="ms_adb_activation_failed">无法通过 ADB 激活该应用</string>
+    <string name="ms_adb_activation_open_app">打开应用</string>
+    <string name="ms_adb_activation_unregistered">此包名暂无已适配的 ADB 激活方式</string>
+    <string name="ms_adb_activation_not_installed">未安装此应用</string>
+    <string name="ms_adb_service_stop">关闭独立 ADB 服务</string>
+    <string name="ms_adb_service_stop_hint">要关闭 %1$s 的独立 ADB 服务吗？</string>
+    <string name="ms_adb_service_keep">保持运行</string>
+    <string name="ms_adb_service_stop_failed">无法关闭独立 ADB 服务</string>
 </resources>

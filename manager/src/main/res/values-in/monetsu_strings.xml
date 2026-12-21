@@ -167,7 +167,7 @@
     <string name="ms_scope_supported">Aplikasi kompatibel</string>
     <string name="ms_scope_all">Semua aplikasi</string>
     <string name="ms_scope_system">Aplikasi sistem</string>
-    <string name="ms_app_authorization_unsupported">Otorisasi tidak didukung</string>
+    <string name="ms_app_authorization_unsupported">Antarmuka izin yang kompatibel tidak ditemukan</string>
     <string name="ms_app_authorization_source">Diotorisasi MonetSU · %1$s</string>
     <string name="ms_loading_apps">Memuat aplikasi…</string>
     <string name="ms_app_inventory_restart">Mulai ulang layanan MonetSU untuk melihat semua aplikasi yang terpasang.</string>
@@ -228,5 +228,22 @@
     <string name="ms_app_access_root">Buka pengelola Root perangkat</string>
     <string name="ms_app_access_root_missing">Pengelola Root tidak tersedia</string>
     <string name="ms_app_access_try">Coba beri akses</string>
-    <string name="ms_app_access_try_unavailable">Akses tidak dapat diberikan karena integrasi MonetSU atau Shizuku yang kompatibel tidak terdeteksi</string>
+    <string name="ms_app_access_try_unavailable">Antarmuka MonetSU atau Shizuku tidak ditemukan untuk aplikasi ini. Jika tersedia mode ADB, buka aplikasinya dan ikuti petunjuk aktivasi</string>
+    <string name="ms_adb_service_running">Layanan ADB mandiri berjalan</string>
+    <string name="ms_adb_service_stopped">Layanan ADB mandiri berhenti</string>
+    <string name="ms_adb_service_unknown">Status ADB mandiri tidak tersedia</string>
+    <string name="ms_adb_activation">Aktivasi perintah ADB</string>
+    <string name="ms_adb_activation_package">Nama paket aplikasi</string>
+    <string name="ms_adb_activation_hint">Masukkan nama paket aplikasi yang mendukung aktivasi ADB mandiri</string>
+    <string name="ms_adb_activation_needs_shell">Mulai MonetSU dalam mode ADB terlebih dahulu</string>
+    <string name="ms_adb_activation_unsupported">Ikuti petunjuk aktivasi di aplikasi untuk versi ini</string>
+    <string name="ms_adb_activation_starting">Memulai layanan ADB</string>
+    <string name="ms_adb_activation_failed">Aplikasi tidak dapat diaktifkan melalui ADB</string>
+    <string name="ms_adb_activation_open_app">Buka aplikasi</string>
+    <string name="ms_adb_activation_unregistered">Metode aktivasi ADB tidak tersedia untuk nama paket ini</string>
+    <string name="ms_adb_activation_not_installed">Aplikasi ini belum terpasang</string>
+    <string name="ms_adb_service_stop">Hentikan layanan ADB mandiri</string>
+    <string name="ms_adb_service_stop_hint">Hentikan layanan ADB mandiri untuk %1$s?</string>
+    <string name="ms_adb_service_keep">Tetap jalankan</string>
+    <string name="ms_adb_service_stop_failed">Layanan ADB mandiri tidak dapat dihentikan</string>
 </resources>

@@ -167,7 +167,7 @@
     <string name="ms_scope_supported">Uyumlu uygulamalar</string>
     <string name="ms_scope_all">Tüm uygulamalar</string>
     <string name="ms_scope_system">Sistem uygulamaları</string>
-    <string name="ms_app_authorization_unsupported">Yetkilendirme desteklenmiyor</string>
+    <string name="ms_app_authorization_unsupported">Uyumlu yetkilendirme arayüzü bulunamadı</string>
     <string name="ms_app_authorization_source">MonetSU ile yetkilendirildi · %1$s</string>
     <string name="ms_loading_apps">Uygulamalar yükleniyor…</string>
     <string name="ms_app_inventory_restart">Yüklü tüm uygulamaları görmek için MonetSU hizmetini yeniden başlatın.</string>
@@ -228,5 +228,22 @@
     <string name="ms_app_access_root">Cihazın Root yöneticisini aç</string>
     <string name="ms_app_access_root_missing">Root yöneticisi kullanılamıyor</string>
     <string name="ms_app_access_try">Erişim vermeyi dene</string>
-    <string name="ms_app_access_try_unavailable">Uyumlu MonetSU veya Shizuku desteği bulunamadığı için erişim verilemedi</string>
+    <string name="ms_app_access_try_unavailable">Bu uygulamada MonetSU veya Shizuku arayüzü bulunamadı. Uygulama ADB modunu destekliyorsa uygulamayı açıp etkinleştirme talimatlarını izleyin</string>
+    <string name="ms_adb_service_running">Bağımsız ADB hizmeti çalışıyor</string>
+    <string name="ms_adb_service_stopped">Bağımsız ADB hizmeti durdu</string>
+    <string name="ms_adb_service_unknown">Bağımsız ADB durumu kullanılamıyor</string>
+    <string name="ms_adb_activation">ADB komutuyla etkinleştirme</string>
+    <string name="ms_adb_activation_package">Uygulama paket adı</string>
+    <string name="ms_adb_activation_hint">Bağımsız ADB etkinleştirmeyi destekleyen uygulamanın paket adını girin</string>
+    <string name="ms_adb_activation_needs_shell">Önce MonetSU’yu ADB modunda başlatın</string>
+    <string name="ms_adb_activation_unsupported">Bu sürüm için uygulamanın kendi etkinleştirme talimatlarını izleyin</string>
+    <string name="ms_adb_activation_starting">ADB hizmeti başlatılıyor</string>
+    <string name="ms_adb_activation_failed">Uygulama ADB üzerinden etkinleştirilemedi</string>
+    <string name="ms_adb_activation_open_app">Uygulamayı aç</string>
+    <string name="ms_adb_activation_unregistered">Bu paket adı için ADB etkinleştirme yöntemi yok</string>
+    <string name="ms_adb_activation_not_installed">Bu uygulama yüklü değil</string>
+    <string name="ms_adb_service_stop">Bağımsız ADB hizmetini durdur</string>
+    <string name="ms_adb_service_stop_hint">%1$s için bağımsız ADB hizmeti durdurulsun mu?</string>
+    <string name="ms_adb_service_keep">Çalışmaya devam et</string>
+    <string name="ms_adb_service_stop_failed">Bağımsız ADB hizmeti durdurulamadı</string>
 </resources>
