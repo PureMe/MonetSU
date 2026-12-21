@@ -22,11 +22,13 @@ internal object Diagnostics {
         MonetSUSettings.getPreferences().edit().putBoolean(ENABLED, enabled).apply()
         RuntimeLog.setEnabled(enabled)
         if (enabled) RuntimeLog.add("Runtime logging enabled")
+        else StartupJournal.clear()
     }
 
     /** Clears local events and the buffer on a connected MonetSU service, if present. */
     fun clearRuntimeLogs(): Boolean {
         RuntimeLog.clear()
+        StartupJournal.clear()
         val service = MonetSU.getBinder() ?: return true
         if (!service.isBinderAlive) return true
         val request = Parcel.obtain()

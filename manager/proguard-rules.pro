@@ -33,6 +33,10 @@
     public static void main(java.lang.String[]);
 }
 
+-keep class com.monetcarlos.monetsu.server.OfflineStarter {
+    public static void main(java.lang.String[]);
+}
+
 # Entrance of user service starter
 -keep class com.monetcarlos.monetsu.starter.ServiceStarter {
     public static void main(java.lang.String[]);

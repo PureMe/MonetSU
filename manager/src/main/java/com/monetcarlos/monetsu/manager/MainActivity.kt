@@ -11,6 +11,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
@@ -20,16 +21,19 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import com.kyant.backdrop.backdrops.*
 import com.monetcarlos.monetsu.MonetSU
@@ -40,9 +44,10 @@ import com.monetcarlos.monetsu.RuntimeLog
 import com.monetcarlos.monetsu.manager.diagnostics.CrashLogActivity
 import com.monetcarlos.monetsu.manager.diagnostics.Diagnostics
 import com.monetcarlos.monetsu.manager.diagnostics.RuntimeLogsActivity
+import com.monetcarlos.monetsu.manager.diagnostics.StartupJournal
 import com.monetcarlos.monetsu.manager.glass.*
 import com.monetcarlos.monetsu.manager.ktx.*
-import com.monetcarlos.monetsu.manager.receiver.BootCompleteReceiver
+import com.monetcarlos.monetsu.manager.receiver.BootStartupJob
 import com.monetcarlos.monetsu.manager.shell.ShellTutorialActivity
 import com.monetcarlos.monetsu.manager.starter.*
 import com.monetcarlos.monetsu.manager.utils.AppIconCache
@@ -69,6 +74,8 @@ private enum class Sheet(@StringRes val title: Int) {
     LICENSES(R.string.ms_licenses)
 }
 
+private class DetailPage(val sheet: Sheet, val document: String?, val back: BackMotion)
+
 private data class RunningService(val uid: Int, val apiVersion: Int) {
     val launchMode: String
         get() = when (uid) {
@@ -82,8 +89,7 @@ class MainActivity : LocalizedActivity() {
     private var tab by mutableIntStateOf(0)
     private var loggingEnabled by mutableStateOf(true)
     private var appearance by mutableStateOf(Appearance.SYSTEM)
-    private var sheet by mutableStateOf<Sheet?>(null)
-    private var licenseName by mutableStateOf<String?>(null)
+    private var detailPage by mutableStateOf<DetailPage?>(null)
     private var service by mutableStateOf<RunningService?>(null)
     private var clients by mutableStateOf<List<Client>>(emptyList())
     private var loadFailed by mutableStateOf(false)
@@ -97,7 +103,6 @@ class MainActivity : LocalizedActivity() {
         RuntimeLog.add("Service disconnected")
         reload()
     }
-    private val boot by lazy { ComponentName(this, BootCompleteReceiver::class.java) }
     private val hdr by lazy { GlassHdr(this) }
 
     private val superMonet = "com.monetcarlos.supermonet"
@@ -136,8 +141,6 @@ class MainActivity : LocalizedActivity() {
             try {
                 val current = RunningService(MonetSU.getUid(), MonetSU.getVersion())
                 service = current
-                val root = current.uid == 0
-                MonetSUSettings.setLastLaunchMode(if(root) MonetSUSettings.LaunchMethod.ROOT else MonetSUSettings.LaunchMethod.ADB)
                 clients = withContext(Dispatchers.IO) {
                     Diagnostics.readServiceLog()
                     AuthorizationManager.getPackages().mapNotNull { pi ->
@@ -158,7 +161,7 @@ class MainActivity : LocalizedActivity() {
         loggingEnabled = Diagnostics.isLoggingEnabled()
         appearance = Appearance.entries.first { it.nightMode == MonetSUSettings.getNightMode() }
         onBackPressedDispatcher.addCallback(this) {
-            if(sheet != null) dismissSheet() else if(tab!=0) tab=0 else finish()
+            if (tab != 0) tab = 0 else finish()
         }
         setContentView(ComposeView(this).apply { setContent {
             CompositionLocalProvider(LocalGlassHdr provides hdr) { Screen() }
@@ -170,43 +173,53 @@ class MainActivity : LocalizedActivity() {
     override fun onResume() { super.onResume(); hasSuperMonet=packageManager.getLaunchIntentForPackage(superMonet)!=null; hdr.update(true,false); reload() }
     override fun onStop() { hdr.stop(); super.onStop() }
     override fun onDestroy() {
+        detailPage?.back?.dispose()
         MonetSU.removeBinderReceivedListener(connected)
         MonetSU.removeBinderDeadListener(disconnected)
         super.onDestroy()
     }
 
     @Composable private fun Screen() {
-        val back = rememberLayerBackdrop()
-        val scene = canvasColor()
-        val lists = listOf(rememberLazyListState(),rememberLazyListState(),rememberLazyListState())
-        Box(Modifier.fillMaxSize().background(scene).systemBarsPadding().imePadding()) {
-            Box(Modifier.fillMaxSize().layerBackdrop(back).background(scene)) {
-                Crossfade(tab,label="tabs") { page ->
-                    LazyColumn(Modifier.fillMaxSize(),state=lists[page],
-                        contentPadding=PaddingValues(17.dp,18.dp,17.dp,116.dp),
-                        verticalArrangement=Arrangement.spacedBy(15.dp)) {
-                        item {
-                            Row(Modifier.fillMaxWidth().padding(start=4.dp,bottom=3.dp),
-                                verticalAlignment=Alignment.CenterVertically) {
-                                Label(stringResource(listOf(R.string.app_name, R.string.ms_authorization, R.string.ms_settings)[page]),34,weight=FontWeight.Bold,modifier=Modifier.weight(1f))
-                                if(page==1) LiquidIconButton(rememberCanvasBackdrop { drawRect(scene) },stringResource(R.string.ms_refresh),
-                                    isSystemInDarkTheme(),::reload) { Glyph("refresh") }
+        val detail = detailPage
+        val lists = listOf(rememberLazyListState(), rememberLazyListState(), rememberLazyListState())
+        Box(Modifier.fillMaxSize()) {
+            Box(if (detail == null) Modifier.fillMaxSize()
+                else Modifier.fillMaxSize().semantics { hideFromAccessibility() }) {
+                ScrollViewport(
+                    dock = { backdrop, bottom ->
+                        Dock(tab, { tab = it }, backdrop, Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = bottom + 12.dp).widthIn(max = 344.dp).fillMaxWidth(.84f))
+                    }
+                ) { top, bottom ->
+                    Crossfade(tab, label = "tabs") { page ->
+                        LazyColumn(
+                            Modifier.fillMaxSize(), state = lists[page],
+                            contentPadding = PaddingValues(start = 17.dp, top = top + 18.dp, end = 17.dp, bottom = bottom),
+                            verticalArrangement = Arrangement.spacedBy(15.dp)
+                        ) {
+                            item {
+                                Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Label(stringResource(listOf(R.string.app_name, R.string.ms_authorization, R.string.ms_settings)[page]),
+                                        34, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    if (page == 1) {
+                                        val scene = canvasColor()
+                                        LiquidIconButton(rememberCanvasBackdrop { drawRect(scene) }, stringResource(R.string.ms_refresh),
+                                            isSystemInDarkTheme(), ::reload) { Glyph("refresh") }
+                                    }
+                                }
                             }
-                        }
-                        when(page) {
-                            0 -> item { Home() }
-                            1 -> apps()
-                            2 -> item { Preferences() }
+                            when (page) {
+                                0 -> item { Home() }
+                                1 -> apps()
+                                2 -> item { Preferences() }
+                            }
                         }
                     }
                 }
             }
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(94.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent,scene.copy(alpha=.8f)))))
-            Dock(tab,{tab=it},back,Modifier.align(Alignment.BottomCenter).padding(bottom=12.dp)
-                .widthIn(max=344.dp).fillMaxWidth(.84f))
+            if (detail != null) key(detail) { Detail(detail) }
         }
-        sheet?.let { Detail(it) }
     }
 
     @Composable private fun Home() {
@@ -224,7 +237,7 @@ class MainActivity : LocalizedActivity() {
                         weight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
-                    if (activeService != null) Action(stringResource(R.string.ms_stop)) { sheet = Sheet.STOP }
+                    if (activeService != null) Action(stringResource(R.string.ms_stop)) { openSheet(Sheet.STOP) }
                 }
                 ServiceDetails(activeService)
                 Rule()
@@ -239,7 +252,7 @@ class MainActivity : LocalizedActivity() {
             } else {
                 Block {
                     Line(stringResource(R.string.ms_start_methods), stringResource(R.string.ms_start_methods_detail)) {
-                        sheet = Sheet.STARTUP_OPTIONS
+                        openSheet(Sheet.STARTUP_OPTIONS)
                     }
                 }
             }
@@ -263,6 +276,7 @@ class MainActivity : LocalizedActivity() {
 
     @Composable
     private fun WirelessStartup(serviceRunning: Boolean) {
+        val offline by OfflineAccess.connection.collectAsState()
         Label(stringResource(R.string.ms_wireless_debugging), 19, weight = FontWeight.SemiBold)
         if (!serviceRunning) Label(stringResource(R.string.ms_wireless_hint), 15, muted())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -271,18 +285,26 @@ class MainActivity : LocalizedActivity() {
                 startActivity(Intent(this@MainActivity, AdbPairingTutorialActivity::class.java))
             }
             val action = if (serviceRunning) R.string.ms_restart else R.string.ms_start
-            Action(stringResource(action), Modifier.weight(1f), true) { sheet = Sheet.WIRELESS }
+            Action(stringResource(action), Modifier.weight(1f), true) { openSheet(Sheet.WIRELESS) }
+        }
+        if (!serviceRunning && offline != null) {
+            Action(stringResource(R.string.ms_offline_start), Modifier.fillMaxWidth()) {
+                dismissSheet()
+                startActivity(Intent(this@MainActivity, StarterActivity::class.java)
+                    .putExtra(StarterActivity.EXTRA_IS_ROOT, false)
+                    .putExtra(StarterActivity.EXTRA_OFFLINE, true))
+            }
         }
     }
 
     @Composable
     private fun ComputerAndRoot() {
         Line(stringResource(R.string.ms_computer_start), stringResource(R.string.ms_computer_subtitle)) {
-            sheet = Sheet.COMPUTER
+            openSheet(Sheet.COMPUTER)
         }
         Rule()
         Line(stringResource(R.string.ms_root_start), stringResource(R.string.ms_root_subtitle)) {
-            sheet = Sheet.ROOT
+            openSheet(Sheet.ROOT)
         }
     }
 
@@ -366,14 +388,16 @@ class MainActivity : LocalizedActivity() {
     }
 
     @Composable private fun Preferences() {
-        var auto by remember { mutableStateOf(packageManager.isComponentEnabled(boot,false)) }
+        var auto by remember { mutableStateOf(BootStartupJob.isEnabled(this)) }
+        var recovery by remember { mutableStateOf(ServiceRecovery.isEnabled()) }
+        var offline by remember { mutableStateOf(OfflineAccess.isEnabled()) }
         Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Block {
-                Line(stringResource(R.string.ms_appearance), stringResource(appearance.label)) { sheet = Sheet.APPEARANCE }
+                Line(stringResource(R.string.ms_appearance), stringResource(appearance.label)) { openSheet(Sheet.APPEARANCE) }
                 Rule()
                 val language = AppLanguage.current(this@MainActivity)
                 Line(stringResource(R.string.ms_language), language.displayName(stringResource(R.string.ms_follow_system))) {
-                    sheet = Sheet.LANGUAGE
+                    openSheet(Sheet.LANGUAGE)
                 }
             }
             Block {
@@ -383,7 +407,37 @@ class MainActivity : LocalizedActivity() {
                         Label(stringResource(R.string.ms_autostart),17,weight=FontWeight.Medium)
                         Label(stringResource(R.string.ms_autostart_hint),13,muted())
                     }
-                    Switch(auto,stringResource(R.string.ms_autostart)) { packageManager.setComponentEnabled(boot,it); auto=packageManager.isComponentEnabled(boot,false) }
+                    Switch(auto, stringResource(R.string.ms_autostart)) { enabled ->
+                        BootStartupJob.setEnabled(this@MainActivity, enabled)
+                        auto = enabled
+                    }
+                }
+                Rule()
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Label(stringResource(R.string.ms_recovery), 17, weight = FontWeight.Medium)
+                        Label(stringResource(R.string.ms_recovery_hint), 13, muted())
+                    }
+                    Switch(recovery, stringResource(R.string.ms_recovery)) { enabled ->
+                        ServiceRecovery.setEnabled(enabled)
+                        recovery = enabled
+                    }
+                }
+                Rule()
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Label(stringResource(R.string.ms_offline_start), 17, weight = FontWeight.Medium)
+                        Label(stringResource(R.string.ms_offline_hint), 13, muted())
+                    }
+                    Switch(offline, stringResource(R.string.ms_offline_start)) { enabled ->
+                        OfflineAccess.setEnabled(enabled)
+                        offline = enabled
+                    }
                 }
                 Rule()
                 Line(stringResource(R.string.ms_developer_options),stringResource(R.string.ms_developer_hint)) { developerOptions() }
@@ -407,9 +461,9 @@ class MainActivity : LocalizedActivity() {
                 }
             }
             Block {
-                Line(stringResource(R.string.ms_about),BuildConfig.VERSION_NAME) { sheet = Sheet.ABOUT }
+                Line(stringResource(R.string.ms_about),BuildConfig.VERSION_NAME) { openSheet(Sheet.ABOUT) }
                 Rule()
-                Line(stringResource(R.string.ms_licenses)) { sheet = Sheet.LICENSES }
+                Line(stringResource(R.string.ms_licenses)) { openSheet(Sheet.LICENSES) }
             }
         }
     }
@@ -438,9 +492,19 @@ class MainActivity : LocalizedActivity() {
         }
     }
 
+    private fun openSheet(sheet: Sheet, document: String? = null) {
+        detailPage?.back?.dispose()
+        // Register as soon as the dialog opens, including a swipe before its first frame.
+        val back = BackMotion {
+            if (document == null) dismissSheet() else openSheet(sheet)
+        }
+        detailPage = DetailPage(sheet, document, back)
+        onBackPressedDispatcher.addCallback(this, back)
+    }
+
     private fun dismissSheet() {
-        sheet = null
-        licenseName = null
+        detailPage?.back?.dispose()
+        detailPage = null
     }
 
     private fun developerOptions() {
@@ -448,11 +512,44 @@ class MainActivity : LocalizedActivity() {
         catch(e:ActivityNotFoundException) { toast(getString(R.string.ms_enable_developer)) }
     }
 
-    @Composable private fun Detail(current: Sheet) {
-        Dialog({dismissSheet()}) {
-            Block {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(15.dp)) {
-                    Label(licenseName ?: stringResource(current.title), 22, weight = FontWeight.Bold)
+    @Composable private fun Detail(page: DetailPage) {
+        val current = page.sheet
+        val document = page.document
+        val detailBack = page.back
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl
+        val close = { detailBack.close(if (rtl) -1f else 1f) }
+        val surface = paper()
+        val scroll = rememberScrollState()
+        val backdrop = rememberLayerBackdrop()
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.matchParentSize()
+                .drawBehind {
+                    val opacity = if (document != null) .32f else .32f * (1f - detailBack.progress)
+                    drawRect(Color.Black, alpha = opacity)
+                }
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = close)
+                .semantics { hideFromAccessibility() })
+            Box(
+                Modifier.align(Alignment.Center).systemBarsPadding().imePadding().padding(24.dp)
+                    .widthIn(max = 480.dp).fillMaxWidth().graphicsLayer {
+                        val progress = detailBack.progress
+                        translationX = 22.dp.toPx() * detailBack.offset
+                        scaleX = 1f - .08f * progress
+                        scaleY = scaleX
+                        alpha = 1f - ((progress - .65f) / .35f).coerceIn(0f, 1f)
+                        shape = cardShape
+                        clip = true
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }.background(surface)
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope { while (true) awaitPointerEvent() }
+                    }
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().layerBackdrop(backdrop).verticalScroll(scroll).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(15.dp)
+                ) {
+                    Label(document ?: stringResource(current.title), 22, weight = FontWeight.Bold)
                     when(current) {
                         Sheet.APPEARANCE -> ChoiceOptions(
                             Appearance.entries, appearance,
@@ -473,7 +570,13 @@ class MainActivity : LocalizedActivity() {
                         }
                         Sheet.STOP -> {
                             Label(stringResource(R.string.ms_stop_hint),15,muted())
-                            Action(stringResource(R.string.ms_stop),Modifier.fillMaxWidth(),danger=true) { dismissSheet(); runCatching { MonetSU.exit() }.onFailure { toast(getString(R.string.ms_stop_failed)) } }
+                            Action(stringResource(R.string.ms_stop), Modifier.fillMaxWidth(), danger = true) {
+                                dismissSheet()
+                                ServiceRecovery.pauseForStop()
+                                runCatching { MonetSU.exit() }.onFailure {
+                                    if (MonetSU.pingBinder()) toast(getString(R.string.ms_stop_failed))
+                                }
+                            }
                         }
                         Sheet.COMPUTER -> {
                             Label(stringResource(R.string.ms_computer_details),15,muted())
@@ -496,19 +599,48 @@ class MainActivity : LocalizedActivity() {
                             Block { ComputerAndRoot() }
                         }
                         Sheet.WIRELESS -> {
-                            Label(stringResource(R.string.ms_wireless_discovery),15,muted())
-                            Action(stringResource(R.string.ms_developer_options),Modifier.fillMaxWidth(),true) { developerOptions() }
-                            DisposableEffect(Unit) {
-                                val scan = AdbMdns(this@MainActivity,AdbMdns.TLS_CONNECT) { port ->
-                                    if(sheet == Sheet.WIRELESS && port in 1..65535) {
-                                        dismissSheet()
-                                        startActivity(Intent(this@MainActivity,StarterActivity::class.java)
-                                            .putExtra(StarterActivity.EXTRA_IS_ROOT,false).putExtra(StarterActivity.EXTRA_HOST,"127.0.0.1")
-                                            .putExtra(StarterActivity.EXTRA_PORT,port))
+                            var discoveryAttempt by remember { mutableIntStateOf(0) }
+                            var timedOut by remember(discoveryAttempt) { mutableStateOf(false) }
+                            Label(stringResource(if (timedOut) R.string.ms_diag_discovery_timeout
+                                else R.string.ms_wireless_discovery), 15, muted())
+                            Action(stringResource(R.string.ms_developer_options), Modifier.fillMaxWidth(), true) { developerOptions() }
+                            if (timedOut) {
+                                Action(stringResource(R.string.notification_adb_pairing_retry), Modifier.fillMaxWidth()) {
+                                    discoveryAttempt++
+                                }
+                            } else {
+                                DisposableEffect(discoveryAttempt) {
+                                    val scan = AdbMdns(this@MainActivity, AdbMdns.TLS_CONNECT) { port ->
+                                        runOnUiThread {
+                                            if (detailPage === page && !detailBack.isClosing && port in 1..65535) {
+                                                dismissSheet()
+                                                startActivity(Intent(this@MainActivity, StarterActivity::class.java)
+                                                    .putExtra(StarterActivity.EXTRA_IS_ROOT, false)
+                                                    .putExtra(StarterActivity.EXTRA_PORT, port))
+                                            }
+                                        }
+                                    }
+                                    scan.discoveryFailed = { code ->
+                                        StartupJournal.record(StartupJournal.Event.FAILED, "MANUAL / mDNS=$code")
+                                        runOnUiThread { timedOut = true }
+                                    }
+                                    StartupJournal.record(StartupJournal.Event.DISCOVER, "MANUAL")
+                                    runCatching { scan.start() }.onFailure {
+                                        StartupJournal.record(StartupJournal.Event.FAILED, "MANUAL / ${it.javaClass.simpleName}")
+                                        timedOut = true
+                                    }
+                                    onDispose {
+                                        scan.discoveryFailed = null
+                                        runCatching { scan.stop() }
                                     }
                                 }
-                                runCatching { scan.start() }.onFailure { toast(getString(R.string.ms_discovery_failed)) }
-                                onDispose { runCatching { scan.stop() } }
+                                LaunchedEffect(discoveryAttempt) {
+                                    delay(18_000)
+                                    if (!timedOut) {
+                                        StartupJournal.record(StartupJournal.Event.FAILED, "MANUAL / DISCOVERY_TIMEOUT")
+                                        timedOut = true
+                                    }
+                                }
                             }
                         }
                         Sheet.ABOUT -> {
@@ -531,11 +663,10 @@ class MainActivity : LocalizedActivity() {
                             }
                         }
                         Sheet.LICENSES -> {
-                            val document = licenseName
                             if (document == null) {
                                 Label(stringResource(R.string.ms_license_intro), 15, muted())
                                 listOf("NOTICE", "Apache-2.0", "API-MIT", "AndroidLiquidGlass").forEach { id ->
-                                    Action(id, Modifier.fillMaxWidth()) { licenseName = id }
+                                    Action(id, Modifier.fillMaxWidth()) { openSheet(Sheet.LICENSES, id) }
                                 }
                             } else {
                                 Label(remember(document) {
@@ -544,7 +675,15 @@ class MainActivity : LocalizedActivity() {
                             }
                         }
                     }
-                    Action(stringResource(R.string.ms_close),Modifier.fillMaxWidth()) { dismissSheet() }
+                    Action(stringResource(R.string.ms_close), Modifier.fillMaxWidth(), click = close)
+                }
+                if (scroll.canScrollBackward) {
+                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(18.dp)
+                        .progressiveEdgeBackdrop(backdrop, surface))
+                }
+                if (scroll.canScrollForward) {
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp)
+                        .progressiveEdgeBackdrop(backdrop, surface, bottom = true))
                 }
             }
         }

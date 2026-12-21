@@ -2,6 +2,7 @@
 package com.monetcarlos.monetsu.manager.adb
 
 import android.content.Context
+import android.net.Network
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
@@ -15,42 +16,58 @@ import java.net.ServerSocket
 
 @RequiresApi(Build.VERSION_CODES.R)
 class AdbMdns(
-    context: Context, private val serviceType: String,
+    private val context: Context, private val serviceType: String,
     private val observer: Observer<Int>
 ) {
 
     private var registered = false
-    private var running = false
+    @Volatile private var running = false
     private var serviceName: String? = null
     private val listener = DiscoveryListener(this)
     private val nsdManager: NsdManager = context.getSystemService(NsdManager::class.java)
 
-    fun start() {
+    @Volatile var discoveryFailed: ((Int) -> Unit)? = null
+
+    @Synchronized
+    fun start(network: Network? = null) {
         if (running) return
         running = true
         if (!registered) {
-            nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
+            if (Build.VERSION.SDK_INT >= 33 && network != null) {
+                nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, network, context.mainExecutor, listener)
+            } else {
+                nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
+            }
         }
     }
 
+    @Synchronized
     fun stop() {
         if (!running) return
         running = false
-        if (registered) {
-            nsdManager.stopServiceDiscovery(listener)
-        }
+        if (registered) nsdManager.stopServiceDiscovery(listener)
     }
 
+    @Synchronized
     private fun onDiscoveryStart() {
         registered = true
+        // stop() can arrive before the framework confirms registration.
+        if (!running) runCatching { nsdManager.stopServiceDiscovery(listener) }
     }
 
+    @Synchronized
     private fun onDiscoveryStop() {
         registered = false
+        running = false
+    }
+
+    private fun onDiscoveryFailed(errorCode: Int) {
+        onDiscoveryStop()
+        discoveryFailed?.invoke(errorCode)
     }
 
     private fun onServiceFound(info: NsdServiceInfo) {
-        nsdManager.resolveService(info, ResolveListener(this))
+        if (running) runCatching { nsdManager.resolveService(info, ResolveListener(this)) }
     }
 
     private fun onServiceLost(info: NsdServiceInfo) {
@@ -90,6 +107,7 @@ class AdbMdns(
 
         override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
             Log.v(TAG, "onStartDiscoveryFailed: $serviceType, $errorCode")
+            adbMdns.onDiscoveryFailed(errorCode)
         }
 
         override fun onDiscoveryStopped(serviceType: String) {

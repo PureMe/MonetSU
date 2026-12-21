@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import com.monetcarlos.monetsu.manager.AppLanguage
 import com.monetcarlos.monetsu.RuntimeLog
+import com.monetcarlos.monetsu.manager.diagnostics.StartupJournal
 import com.monetcarlos.monetsu.manager.R
 import com.monetcarlos.monetsu.manager.MonetSUSettings
 import rikka.core.ktx.unsafeLazy
@@ -196,6 +197,7 @@ class AdbPairingService : Service() {
         if (success) {
             PairingStatus.confirm()
             RuntimeLog.add("Wireless pairing succeeded")
+            StartupJournal.record(StartupJournal.Event.PAIR_OK)
             Log.i(tag, "Pair succeed")
 
             title = localizedString(R.string.notification_adb_pairing_succeed_title)
@@ -205,6 +207,7 @@ class AdbPairingService : Service() {
         } else {
             PairingStatus.update(PairingStatus.Phase.FAILED)
             RuntimeLog.add("Wireless pairing failed")
+            StartupJournal.record(StartupJournal.Event.PAIR_FAILED, exception?.javaClass?.simpleName.orEmpty())
             title = localizedString(R.string.notification_adb_pairing_failed_title)
 
             text = when (exception) {

@@ -4,11 +4,9 @@ import android.content.ClipData
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -30,9 +28,8 @@ class CrashLogActivity : LogExportActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContentView(ComposeView(this).apply { setContent {
-            Page(stringResource(R.string.ms_crash_log), ::finish) {
+        showSubpage {
+            Page(stringResource(R.string.ms_crash_log), ::returnToParent) {
                 val report = crash
                 Block {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -57,7 +54,7 @@ class CrashLogActivity : LogExportActivity() {
             if (showClearConfirmation) {
                 ClearLogDialog({ showClearConfirmation = false }, ::clear)
             }
-        } })
+        }
         lifecycleScope.launch {
             crash = withContext(Dispatchers.IO) { CrashJournal.latest(this@CrashLogActivity) }
             loading = false

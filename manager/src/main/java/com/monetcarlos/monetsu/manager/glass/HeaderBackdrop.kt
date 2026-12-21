@@ -21,23 +21,25 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.effect
 import kotlin.math.ceil
 
-internal fun Modifier.progressiveHeaderBackdrop(backdrop: Backdrop, color: () -> Color): Modifier {
+internal fun Modifier.progressiveEdgeBackdrop(backdrop: Backdrop, color: Color, bottom: Boolean = false): Modifier {
     val tinted = drawWithCache {
-        val scene = color()
-        val tint = Brush.verticalGradient(
-            0f to scene, .26f to scene, .43f to scene.copy(alpha = .9f * scene.alpha),
-            .66f to scene.copy(alpha = .55f * scene.alpha), .87f to scene.copy(alpha = .16f * scene.alpha),
-            1f to scene.copy(alpha = 0f)
+        val edge = arrayOf(
+            0f to color, .26f to color, .43f to color.copy(alpha = .9f * color.alpha),
+            .66f to color.copy(alpha = .55f * color.alpha), .87f to color.copy(alpha = .16f * color.alpha),
+            1f to color.copy(alpha = 0f)
         )
+        val tint = if (bottom) Brush.verticalGradient(*edge.reversed().map { (stop, tint) -> 1f - stop to tint }.toTypedArray())
+            else Brush.verticalGradient(*edge)
         onDrawWithContent {
             drawContent()
             drawRect(tint)
         }
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        return tinted.drawPlainBackdrop(backdrop, { RectangleShape }, effects = { progressiveBlur() })
+        return tinted.drawPlainBackdrop(backdrop, { RectangleShape }, effects = { progressiveBlur(bottom) })
     }
-    val mask = Brush.verticalGradient(.30f to Color.Black, 1f to Color.Transparent)
+    val mask = if (bottom) Brush.verticalGradient(0f to Color.Transparent, .70f to Color.Black)
+        else Brush.verticalGradient(.30f to Color.Black, 1f to Color.Transparent)
     return tinted
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
@@ -48,16 +50,16 @@ internal fun Modifier.progressiveHeaderBackdrop(backdrop: Backdrop, color: () ->
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun BackdropEffectScope.progressiveBlur() {
+private fun BackdropEffectScope.progressiveBlur(bottom: Boolean) {
     if (size == Size.Unspecified || size.isEmpty()) return
     val radius = 22.dp.toPx()
     padding = ceil(radius)
-    progressiveBlurPass("headerHorizontal", radius, 1f, 0f)
-    progressiveBlurPass("headerVertical", radius, 0f, 1f)
+    progressiveBlurPass("edgeHorizontal", radius, 1f, 0f, bottom)
+    progressiveBlurPass("edgeVertical", radius, 0f, 1f, bottom)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun BackdropEffectScope.progressiveBlurPass(name: String, radius: Float, x: Float, y: Float) {
+private fun BackdropEffectScope.progressiveBlurPass(name: String, radius: Float, x: Float, y: Float, bottom: Boolean) {
     val shader = obtainRuntimeShader(name, ProgressiveBlur)
     shader.setFloatUniform("direction", x, y)
     shader.setFloatUniform("radius", radius)
@@ -65,9 +67,9 @@ private fun BackdropEffectScope.progressiveBlurPass(name: String, radius: Float,
     shader.setFloatUniform("origin", padding)
     shader.setFloatUniform("firstPixel", padding + .5f, padding + .5f)
     shader.setFloatUniform("lastPixel", padding + size.width - .5f, 2f * padding + size.height - .5f)
-    shader.setFloatUniform("bottomEdge", 0f)
+    shader.setFloatUniform("bottomEdge", if (bottom) 1f else 0f)
     shader.setFloatUniform("fadeStrength", 0f)
-    shader.setFloatUniform("trailingStrength", 0f)
+    shader.setFloatUniform("trailingStrength", if (bottom) 1f else 0f)
     shader.setFloatUniform("leadingHeight", 1f)
     shader.setFloatUniform("leadingStrength", 0f)
     shader.setFloatUniform("leadingFade", 0f)

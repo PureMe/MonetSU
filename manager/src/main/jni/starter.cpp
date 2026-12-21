@@ -35,6 +35,9 @@
 #define PACKAGE_NAME "com.monetcarlos.monetsu"
 #define SERVER_NAME "monetsu_server"
 #define SERVER_CLASS_PATH "com.monetcarlos.monetsu.server.MonetSUService"
+#define OFFLINE_CLASS_PATH "com.monetcarlos.monetsu.server.OfflineStarter"
+
+static bool start_only_if_stopped = false;
 
 #if defined(__arm__)
 #define ABI "arm"
@@ -46,7 +49,8 @@
 #define ABI "arm64"
 #endif
 
-static void run_server(const char *dex_path, const char *main_class, const char *process_name) {
+static void run_server(const char *dex_path, const char *main_class, const char *process_name,
+                       const char *user = nullptr) {
     if (setenv("CLASSPATH", dex_path, true)) {
         LOGE("can't set CLASSPATH\n");
         exit(EXIT_FATAL_SET_CLASSPATH);
@@ -104,7 +108,12 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
     ARG_PUSH(argv, "/system/bin")
     ARG_PUSH_FMT(argv, "--nice-name=%s", process_name)
     ARG_PUSH(argv, main_class)
-    ARG_PUSH_DEBUG_ONLY(argv, "--debug")
+    if (user) {
+        ARG_PUSH(argv, user)
+        ARG_PUSH(argv, dex_path)
+    } else {
+        ARG_PUSH_DEBUG_ONLY(argv, "--debug")
+    }
     ARG_END(argv)
 
     LOGD("exec app_process");
@@ -114,32 +123,22 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
     }
 }
 
-static void start_server(const char *path, const char *main_class, const char *process_name) {
+static pid_t spawn_detached(const char *path, const char *main_class, const char *process_name,
+                            const char *user = nullptr) {
     pid_t pid = fork();
-    switch (pid) {
-        case -1: {
-            perrorf("fatal: can't fork\n");
-            exit(EXIT_FATAL_FORK);
+    if (pid == 0) {
+        setsid();
+        chdir("/");
+        int fd = open("/dev/null", O_RDWR);
+        if (fd != -1) {
+            dup2(fd, STDIN_FILENO);
+            dup2(fd, STDOUT_FILENO);
+            dup2(fd, STDERR_FILENO);
+            if (fd > 2) close(fd);
         }
-        case 0: {
-            LOGD("child");
-            setsid();
-            chdir("/");
-            int fd = open("/dev/null", O_RDWR);
-            if (fd != -1) {
-                dup2(fd, STDIN_FILENO);
-                dup2(fd, STDOUT_FILENO);
-                dup2(fd, STDERR_FILENO);
-                if (fd > 2) close(fd);
-            }
-            run_server(path, main_class, process_name);
-        }
-        default: {
-            printf("info: monetsu_server pid is %d\n", pid);
-            printf("info: monetsu_starter exit with 0\n");
-            exit(EXIT_SUCCESS);
-        }
+        run_server(path, main_class, process_name, user);
     }
+    return pid;
 }
 
 static int check_selinux(const char *s, const char *t, const char *c, const char *p) {
@@ -184,9 +183,16 @@ static int switch_cgroup() {
 
 int main(int argc, char *argv[]) {
     std::string apk_path;
+    const char *offline_user = nullptr;
     for (int i = 0; i < argc; ++i) {
         if (strncmp(argv[i], "--apk=", 6) == 0) {
             apk_path = argv[i] + 6;
+        } else if (strncmp(argv[i], "--prepare-offline=", 18) == 0) {
+            const char *user = argv[i] + 18;
+            const size_t length = strlen(user);
+            if (length > 0 && length <= 5 && strspn(user, "0123456789") == length) offline_user = user;
+        } else if (strcmp(argv[i], "--if-stopped") == 0) {
+            start_only_if_stopped = true;
         }
     }
 
@@ -240,6 +246,11 @@ int main(int argc, char *argv[]) {
         if (strcmp(SERVER_NAME, name) != 0)
             return;
 
+        if (start_only_if_stopped) {
+            printf("info: MonetSU is already running\n");
+            exit(EXIT_SUCCESS);
+        }
+
         if (kill(pid, SIGKILL) == 0)
             printf("info: killed %d (%s)\n", pid, name);
         else if (errno == EPERM) {
@@ -282,5 +293,18 @@ int main(int argc, char *argv[]) {
     printf("info: starting server...\n");
     fflush(stdout);
     LOGD("start_server");
-    start_server(apk_path.c_str(), SERVER_CLASS_PATH, SERVER_NAME);
+    pid_t pid = spawn_detached(apk_path.c_str(), SERVER_CLASS_PATH, SERVER_NAME);
+    if (pid < 0) {
+        perrorf("fatal: can't fork\n");
+        return EXIT_FATAL_FORK;
+    }
+    if (uid == 2000 && offline_user) {
+        std::string helper_name = std::string("monetsu_offline_") + offline_user;
+        if (spawn_detached(apk_path.c_str(), OFFLINE_CLASS_PATH, helper_name.c_str(), offline_user) < 0) {
+            printf("warn: couldn't prepare offline startup\n");
+        }
+    }
+    printf("info: monetsu_server pid is %d\n", pid);
+    printf("info: monetsu_starter exit with 0\n");
+    return EXIT_SUCCESS;
 }

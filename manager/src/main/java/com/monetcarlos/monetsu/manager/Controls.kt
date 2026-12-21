@@ -128,11 +128,19 @@ internal fun Line(
     }
 }
 
-@Composable internal fun Page(title:String, back:(()->Unit)?=null, content:@Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxSize().background(canvasColor()).systemBarsPadding().verticalScroll(rememberScrollState())
-        .padding(18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        if(back!=null) LiquidIconButton(rememberCanvasBackdrop { }, stringResource(R.string.ms_back), isSystemInDarkTheme(),back) { Glyph("back") }
-        Label(title,32,weight=FontWeight.Bold)
-        content()
+@Composable
+internal fun Page(title: String, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ScrollViewport { top, bottom ->
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 18.dp, top = top + 18.dp, end = 18.dp, bottom = bottom),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            LiquidIconButton(rememberCanvasBackdrop { }, stringResource(R.string.ms_back), isSystemInDarkTheme(), back) {
+                Glyph("back")
+            }
+            Label(title, 32, weight = FontWeight.Bold)
+            content()
+        }
     }
 }

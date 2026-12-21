@@ -2,12 +2,15 @@
 package com.monetcarlos.monetsu.manager
 
 import android.os.Bundle
+import android.os.Binder
 import androidx.core.os.bundleOf
 import moe.shizuku.api.BinderContainer
 import com.monetcarlos.monetsu.manager.utils.Logger.LOGGER
 import com.monetcarlos.monetsu.MonetSU
 import com.monetcarlos.monetsu.MonetSUApiConstants.USER_SERVICE_ARG_TOKEN
 import com.monetcarlos.monetsu.MonetSUProvider
+import com.monetcarlos.monetsu.IOfflineStarter
+import com.monetcarlos.monetsu.manager.starter.OfflineAccess
 import com.monetcarlos.monetsu.server.ktx.workerHandler
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -21,11 +24,17 @@ class MonetSUManagerProvider : MonetSUProvider() {
 
     override fun onCreate(): Boolean {
         disableAutomaticSuiInitialization()
+        context?.let(MonetSUSettings::initialize)
         return super.onCreate()
     }
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         if (extras == null) return null
+        if (method == IOfflineStarter.PROVIDER_METHOD) {
+            if (Binder.getCallingUid() != 2000) return null
+            val binder = extras.getBinder(IOfflineStarter.EXTRA_BINDER) ?: return null
+            return bundleOf(IOfflineStarter.EXTRA_BINDER to OfflineAccess.receive(binder))
+        }
 
         return if (method == METHOD_SEND_USER_SERVICE) {
             try {

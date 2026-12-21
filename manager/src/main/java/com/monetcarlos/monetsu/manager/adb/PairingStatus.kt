@@ -9,10 +9,12 @@ internal object PairingStatus {
 
     private const val PAIRED_KEY = "wireless_pairing_confirmed"
     private val current = MutableStateFlow(
-        if (MonetSUSettings.getPreferences().getBoolean(PAIRED_KEY, false)) Phase.PAIRED
+        if (isPaired()) Phase.PAIRED
         else Phase.READY
     )
     val phase = current.asStateFlow()
+
+    fun isPaired(): Boolean = MonetSUSettings.getPreferences().getBoolean(PAIRED_KEY, false)
 
     fun update(next: Phase) {
         current.value = next
@@ -31,7 +33,7 @@ internal object PairingStatus {
     fun finishSearch() {
         if (current.value in setOf(Phase.SEARCHING, Phase.CODE_FOUND, Phase.CONNECTING)) {
             update(
-                if (MonetSUSettings.getPreferences().getBoolean(PAIRED_KEY, false)) Phase.PAIRED
+                if (isPaired()) Phase.PAIRED
                 else Phase.READY
             )
         }

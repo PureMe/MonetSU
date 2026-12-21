@@ -8,6 +8,7 @@ import com.topjohnwu.superuser.Shell
 import com.monetcarlos.monetsu.manager.diagnostics.CrashJournal
 import com.monetcarlos.monetsu.manager.diagnostics.Diagnostics
 import com.monetcarlos.monetsu.manager.ktx.logd
+import com.monetcarlos.monetsu.manager.starter.ServiceRecovery
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.core.util.BuildUtils.atLeast30
 import kotlin.system.exitProcess
@@ -39,6 +40,7 @@ class MonetSUApplication : Application() {
         CrashJournal.install(this)
         MonetSUSettings.initialize(this)
         Diagnostics.initialize()
+        ServiceRecovery.initialize()
         MonetSUSettings.applyNightMode(this)
     }
 

@@ -1,0 +1,237 @@
+package com.monetcarlos.monetsu.manager.starter
+
+import android.Manifest.permission.WRITE_SECURE_SETTINGS
+import android.content.pm.PackageManager
+import android.net.Network
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import androidx.annotation.StringRes
+import com.monetcarlos.monetsu.MonetSU
+import com.monetcarlos.monetsu.manager.MonetSUSettings
+import com.monetcarlos.monetsu.manager.MonetSUSettings.LaunchMethod
+import com.monetcarlos.monetsu.manager.R
+import com.monetcarlos.monetsu.manager.adb.AdbClient
+import com.monetcarlos.monetsu.manager.adb.AdbKey
+import com.monetcarlos.monetsu.manager.adb.AdbKeyException
+import com.monetcarlos.monetsu.manager.adb.AdbMdns
+import com.monetcarlos.monetsu.manager.adb.PairingStatus
+import com.monetcarlos.monetsu.manager.adb.PreferenceAdbKeyStore
+import com.monetcarlos.monetsu.manager.application
+import com.monetcarlos.monetsu.manager.diagnostics.StartupJournal
+import com.monetcarlos.monetsu.manager.diagnostics.StartupJournal.Event
+import com.monetcarlos.monetsu.manager.utils.UserHandleCompat
+import com.topjohnwu.superuser.Shell
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.net.ConnectException
+import javax.net.ssl.SSLProtocolException
+
+internal enum class StartMode(val preference: Int, val uid: Int) {
+    ROOT(LaunchMethod.ROOT, 0),
+    WIRELESS(LaunchMethod.ADB, 2000);
+
+    companion object {
+        fun last(): StartMode? = entries.firstOrNull { it.preference == MonetSUSettings.getLastLaunchMode() }
+
+        fun connected(): StartMode? {
+            val uid = runCatching { if (MonetSU.pingBinder()) MonetSU.getUid() else -1 }.getOrDefault(-1)
+            return entries.firstOrNull { it.uid == uid }
+        }
+    }
+}
+
+internal enum class StartSource { MANUAL, BOOT, RECOVERY }
+
+internal enum class StartFailure(val retryable: Boolean, @param:StringRes val message: Int) {
+    ROOT_DENIED(false, R.string.start_with_root_failed),
+    PAIR_REQUIRED(false, R.string.ms_pair_required),
+    DEBUGGING_OFF(false, R.string.ms_diag_debugging_off),
+    DISCOVERY_TIMEOUT(true, R.string.ms_diag_discovery_timeout),
+    DISCOVERY_FAILED(true, R.string.ms_diag_discovery_failed),
+    CONNECTION(true, R.string.cannot_connect_port),
+    KEY_STORE(false, R.string.adb_error_key_store),
+    STARTER_FAILED(true, R.string.ms_diag_starter_failed),
+    SERVICE_TIMEOUT(true, R.string.ms_diag_service_timeout),
+    OFFLINE_UNAVAILABLE(false, R.string.ms_offline_unavailable),
+    UNKNOWN(true, R.string.ms_start_failed)
+}
+
+internal class StartException(val reason: StartFailure, cause: Exception? = null) : Exception(reason.name, cause)
+
+/** Every app-initiated command goes through one lock. Automatic starts never replace a live service. */
+internal object ServiceStartup {
+    private const val WIFI_DEBUGGING = "adb_wifi_enabled"
+    private val launchLock = Mutex()
+    private val exitLine = Regex("monetsu_starter exit with (-?\\d+)")
+
+    suspend fun start(
+        mode: StartMode,
+        source: StartSource,
+        port: Int? = null,
+        network: Network? = null,
+        allowed: () -> Boolean = { true },
+        offline: Boolean = false,
+        output: (String) -> Unit = {},
+    ): Boolean {
+        val atRequest = liveBinder()
+        val origin = "${source.name} / ${if (offline) "OFFLINE" else mode.name}"
+        try {
+            return launchLock.withLock {
+                ensureAllowed(allowed)
+                val before = liveBinder()
+                if (before != null && (offline || source != StartSource.MANUAL ||
+                        (before != atRequest && StartMode.connected() == mode))) return@withLock false
+
+                StartupJournal.record(Event.START, origin)
+                val wirelessPort = if (mode == StartMode.WIRELESS && !offline) {
+                    port ?: findWirelessPort(source, network, allowed)
+                } else null
+                ensureAllowed(allowed)
+                // An externally started service may have connected during DNS discovery.
+                if (source != StartSource.MANUAL && liveBinder() != null) return@withLock false
+                withContext(Dispatchers.IO) {
+                    when {
+                        offline -> {
+                            ensureAllowed(allowed)
+                            if (!runCatching { OfflineAccess.start() }.getOrDefault(false)) {
+                                throw StartException(StartFailure.OFFLINE_UNAVAILABLE)
+                            }
+                        }
+                        mode == StartMode.ROOT -> startRoot(output, allowed)
+                        else -> startWirelessCommand(requireNotNull(wirelessPort), output, allowed)
+                    }
+                }
+                StartupJournal.record(Event.WAIT_BINDER, origin)
+                output(application.getString(R.string.ms_waiting_service))
+                if (!awaitNewBinder(before, mode)) throw StartException(StartFailure.SERVICE_TIMEOUT)
+                StartupJournal.record(Event.CONNECTED, origin)
+                true
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            val failure = when (error) {
+                is StartException -> error
+                is AdbKeyException -> StartException(StartFailure.KEY_STORE, error)
+                is ConnectException -> StartException(StartFailure.CONNECTION, error)
+                is SSLProtocolException -> {
+                    if (listOf("CERTIFICATE_UNKNOWN", "BAD_CERTIFICATE", "CERTIFICATE_REQUIRED").any {
+                            error.message?.contains(it, ignoreCase = true) == true
+                        }) {
+                        PairingStatus.requirePairing()
+                        StartException(StartFailure.PAIR_REQUIRED, error)
+                    } else StartException(StartFailure.CONNECTION, error)
+                }
+                is java.io.IOException -> StartException(StartFailure.CONNECTION, error)
+                else -> StartException(StartFailure.UNKNOWN, error)
+            }
+            val technical = failure.cause?.javaClass?.simpleName?.let { " / $it" }.orEmpty()
+            StartupJournal.record(Event.FAILED, "$origin / ${failure.reason.name}$technical")
+            throw failure
+        }
+    }
+
+    private suspend fun ensureAllowed(allowed: () -> Boolean) {
+        kotlin.coroutines.coroutineContext.ensureActive()
+        if (!allowed()) throw CancellationException("Startup disabled")
+    }
+
+    private suspend fun startRoot(output: (String) -> Unit, allowed: () -> Boolean) {
+        if (!Shell.getShell().isRoot) throw StartException(StartFailure.ROOT_DENIED)
+        ensureAllowed(allowed)
+        val result = Shell.cmd(Starter.internalCommand).exec()
+        result.out.forEach(output)
+        if (result.code != 0) {
+            StartupJournal.record(Event.FAILED, "Root / exit=${result.code}")
+            throw StartException(StartFailure.STARTER_FAILED)
+        }
+    }
+
+    private suspend fun startWirelessCommand(port: Int, output: (String) -> Unit, allowed: () -> Boolean) {
+        if (port !in 1..65535) throw StartException(StartFailure.DISCOVERY_FAILED)
+        val key = try {
+            AdbKey(PreferenceAdbKeyStore(MonetSUSettings.getPreferences()), "monetsu")
+        } catch (error: Exception) {
+            throw AdbKeyException(error)
+        }
+        var exitCode: Int? = null
+        val tail = StringBuilder()
+        AdbClient("127.0.0.1", port, key).use { client ->
+            client.connect()
+            PairingStatus.confirm()
+            ensureAllowed(allowed)
+            val command = if (OfflineAccess.isEnabled() && OfflineAccess.connection.value == null) {
+                "${Starter.internalCommand} --prepare-offline=${UserHandleCompat.myUserId()}"
+            } else Starter.internalCommand
+            client.shellCommand(command) { bytes ->
+                val text = bytes.toString(Charsets.UTF_8)
+                output(text)
+                tail.append(text)
+                exitLine.find(tail)?.let { exitCode = it.groupValues[1].toIntOrNull() }
+                if (tail.length > 512) tail.delete(0, tail.length - 512)
+            }
+        }
+        if (exitCode?.let { it != 0 } == true) {
+            StartupJournal.record(Event.FAILED, "ADB / exit=$exitCode")
+            throw StartException(StartFailure.STARTER_FAILED)
+        }
+    }
+
+    private suspend fun findWirelessPort(source: StartSource, network: Network?, allowed: () -> Boolean): Int =
+        withContext(Dispatchers.Main.immediate) {
+            if (!PairingStatus.isPaired()) throw StartException(StartFailure.PAIR_REQUIRED)
+            val resolver = application.contentResolver
+            if (Settings.Global.getInt(resolver, WIFI_DEBUGGING, 0) != 1) {
+                // Only the opt-in boot flow may enable already-paired wireless debugging through
+                // the system setting and permission used by earlier MonetSU versions.
+                if (source != StartSource.BOOT || Build.VERSION.SDK_INT < 33 ||
+                    application.checkSelfPermission(WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED
+                ) throw StartException(StartFailure.DEBUGGING_OFF)
+                ensureAllowed(allowed)
+                val enabled = try {
+                    Settings.Global.putInt(resolver, WIFI_DEBUGGING, 1)
+                } catch (error: SecurityException) {
+                    throw StartException(StartFailure.DEBUGGING_OFF, error)
+                }
+                if (!enabled) throw StartException(StartFailure.DEBUGGING_OFF)
+            }
+            StartupJournal.record(Event.DISCOVER, source.name)
+            val found = CompletableDeferred<Int>()
+            val discovery = AdbMdns(application, AdbMdns.TLS_CONNECT) { port ->
+                if (port in 1..65535) found.complete(port)
+            }
+            discovery.discoveryFailed = { code ->
+                StartupJournal.record(Event.FAILED, "${source.name} / mDNS=$code")
+                found.completeExceptionally(StartException(StartFailure.DISCOVERY_FAILED))
+            }
+            try {
+                discovery.start(network)
+                withTimeoutOrNull(18_000) { found.await() }
+                    ?: throw StartException(StartFailure.DISCOVERY_TIMEOUT)
+            } finally {
+                discovery.discoveryFailed = null
+                runCatching { discovery.stop() }
+            }
+        }
+
+    private fun liveBinder(): IBinder? = MonetSU.getBinder()?.takeIf { it.isBinderAlive }
+
+    private suspend fun awaitNewBinder(previous: IBinder?, mode: StartMode): Boolean =
+        withTimeoutOrNull(10_000) {
+            var connected = false
+            while (!connected) {
+                delay(150)
+                val current = liveBinder()
+                connected = current != null && current != previous && StartMode.connected() == mode
+            }
+            true
+        } ?: false
+}

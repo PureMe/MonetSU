@@ -16,13 +16,13 @@ import androidx.lifecycle.lifecycleScope
 import com.monetcarlos.monetsu.manager.Action
 import com.monetcarlos.monetsu.manager.Block
 import com.monetcarlos.monetsu.manager.Label
-import com.monetcarlos.monetsu.manager.LocalizedActivity
+import com.monetcarlos.monetsu.manager.SubpageActivity
 import com.monetcarlos.monetsu.manager.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-abstract class LogExportActivity : LocalizedActivity() {
+abstract class LogExportActivity : SubpageActivity() {
     private var pendingExport: String? = null
 
     private val chooseExportFile =
