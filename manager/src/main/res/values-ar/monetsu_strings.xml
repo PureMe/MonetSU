@@ -197,6 +197,8 @@
     <string name="ms_update_checking">جارٍ التحقق…</string>
     <string name="ms_update_check">التحقق من التحديثات</string>
     <string name="ms_update_available">MonetSU %1$s متاح</string>
+    <string name="ms_update_download">تنزيل APK</string>
+    <string name="ms_update_apk_pending">صدر MonetSU %1$s، لكن ملف APK غير متاح للتنزيل على هذه القناة بعد.</string>
     <string name="ms_update_open">فتح الإصدار</string>
     <string name="ms_update_latest">لديك أحدث إصدار متاح.</string>
     <string name="ms_update_error">تعذّر التحقق من التحديثات. حاول لاحقًا.</string>

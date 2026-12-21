@@ -197,6 +197,8 @@
     <string name="ms_update_checking">Checking…</string>
     <string name="ms_update_check">Check for updates</string>
     <string name="ms_update_available">MonetSU %1$s is available</string>
+    <string name="ms_update_download">Download APK</string>
+    <string name="ms_update_apk_pending">MonetSU %1$s is published. Its APK is still unavailable on this channel.</string>
     <string name="ms_update_open">Open release</string>
     <string name="ms_update_latest">You have the latest available version.</string>
     <string name="ms_update_error">Could not check for updates. Try again later.</string>

@@ -197,6 +197,8 @@
     <string name="ms_update_checking">Memeriksa…</string>
     <string name="ms_update_check">Periksa pembaruan</string>
     <string name="ms_update_available">MonetSU %1$s tersedia</string>
+    <string name="ms_update_download">Unduh APK</string>
+    <string name="ms_update_apk_pending">MonetSU %1$s telah dirilis. APK belum tersedia di kanal ini.</string>
     <string name="ms_update_open">Buka rilis</string>
     <string name="ms_update_latest">Anda sudah menggunakan versi terbaru yang tersedia.</string>
     <string name="ms_update_error">Pembaruan tidak dapat diperiksa. Coba lagi nanti.</string>

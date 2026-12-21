@@ -582,22 +582,33 @@ class MainActivity : LocalizedActivity() {
         val prefs = MonetSUSettings.getPreferences()
         val channel = updateChannel
         val checkedKey = "update_last_checked_${channel.name}"
+        val failedKey = "update_last_failure_${channel.name}"
         val now = System.currentTimeMillis()
-        if (!manual && now - prefs.getLong(checkedKey, 0L) in 0 until UpdateFeed.DAY_MS) return
+        if (!manual && (now - prefs.getLong(checkedKey, 0L) in 0 until UpdateFeed.DAY_MS ||
+                now - prefs.getLong(failedKey, 0L) in 0 until 30 * 60_000L)
+        ) return
         checkingUpdate = true
         updateJob = lifecycleScope.launch {
             try {
                 val release = withContext(Dispatchers.IO) { UpdateFeed.check(channel, BuildConfig.VERSION_NAME) }
                 if (channel != updateChannel || (!manual && !autoUpdates)) return@launch
-                prefs.edit().putLong(checkedKey, System.currentTimeMillis()).apply()
+                prefs.edit().putLong(checkedKey, System.currentTimeMillis()).remove(failedKey).apply()
                 availableUpdate = release?.takeIf { it.newer }
                 if (availableUpdate != null) {
                     if (detailPage == null && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) openSheet(Sheet.UPDATES)
                 } else if (manual) toast(getString(R.string.ms_update_latest))
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                if (manual) toast(getString(R.string.ms_update_error))
+            } catch (error: Exception) {
+                if (channel != updateChannel) return@launch
+                prefs.edit().putLong(failedKey, System.currentTimeMillis()).apply()
+                availableUpdate = null
+                if (manual) {
+                    val message = if (error is UpdateFeed.MissingApk) {
+                        getString(R.string.ms_update_apk_pending, error.version)
+                    } else getString(R.string.ms_update_error)
+                    toast(message)
+                }
             } finally {
                 if (channel == updateChannel) checkingUpdate = false
             }
@@ -862,10 +873,11 @@ class MainActivity : LocalizedActivity() {
                             availableUpdate?.let { release ->
                                 Label(stringResource(R.string.ms_update_available, release.version), weight = FontWeight.Bold)
                                 if (release.notes.isNotBlank()) Label(release.notes, 14, muted())
+                                Action(stringResource(R.string.ms_update_download), Modifier.fillMaxWidth(), primary = true) {
+                                    openWebLink(android.net.Uri.parse(release.apkUrl), getString(R.string.ms_update_download))
+                                }
                                 Action(stringResource(R.string.ms_update_open), Modifier.fillMaxWidth()) {
-                                    val uri = android.net.Uri.parse("${updateChannel.releases}/tag/${release.tag}")
-                                    openWebLink(uri, getString(R.string.ms_update_open))
-                                    dismissSheet()
+                                    openWebLink(android.net.Uri.parse(release.pageUrl), getString(R.string.ms_update_open))
                                 }
                             }
                         }

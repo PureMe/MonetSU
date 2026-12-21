@@ -197,6 +197,8 @@
     <string name="ms_update_checking">Проверка…</string>
     <string name="ms_update_check">Проверить обновления</string>
     <string name="ms_update_available">Доступна версия MonetSU %1$s</string>
+    <string name="ms_update_download">Скачать APK</string>
+    <string name="ms_update_apk_pending">MonetSU %1$s выпущен. APK пока недоступен в этом канале.</string>
     <string name="ms_update_open">Открыть выпуск</string>
     <string name="ms_update_latest">Установлена последняя доступная версия.</string>
     <string name="ms_update_error">Не удалось проверить обновления. Повторите попытку позже.</string>

@@ -197,6 +197,8 @@
     <string name="ms_update_checking">Denetleniyor…</string>
     <string name="ms_update_check">Güncellemeleri denetle</string>
     <string name="ms_update_available">MonetSU %1$s kullanıma hazır</string>
+    <string name="ms_update_download">APK indir</string>
+    <string name="ms_update_apk_pending">MonetSU %1$s yayımlandı. APK bu kanalda henüz indirilemiyor.</string>
     <string name="ms_update_open">Sürümü aç</string>
     <string name="ms_update_latest">Kullanılabilir en yeni sürüm yüklü.</string>
     <string name="ms_update_error">Güncellemeler denetlenemedi. Daha sonra tekrar deneyin.</string>

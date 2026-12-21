@@ -197,6 +197,8 @@
     <string name="ms_update_checking">正在檢查…</string>
     <string name="ms_update_check">檢查更新</string>
     <string name="ms_update_available">MonetSU %1$s 已推出</string>
+    <string name="ms_update_download">下載 APK</string>
+    <string name="ms_update_apk_pending">MonetSU %1$s 已發佈，此管道的 APK 暫時無法下載</string>
     <string name="ms_update_open">查看發行版本</string>
     <string name="ms_update_latest">目前已是最新可用版本</string>
     <string name="ms_update_error">檢查更新失敗，請稍後再試</string>
