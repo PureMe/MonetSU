@@ -107,4 +107,18 @@
     <string name="ms_wireless_discovery">Looking for wireless debugging on this phone. Make sure it is enabled and MonetSU is paired.</string>
     <string name="ms_wireless_hint">Pair MonetSU on first use. After reboot, turn on wireless debugging to start again.</string>
     <string name="ms_wireless_start">Start wirelessly</string>
+    <string name="ms_pair_again">Pair again</string>
+    <string name="ms_live_log">View live logs</string>
+    <string name="ms_live_log_toggle">Live runtime logging</string>
+    <string name="ms_log_manager">MonetSU app</string>
+    <string name="ms_log_service">MonetSU service</string>
+    <string name="ms_log_empty">No events yet.</string>
+    <string name="ms_log_service_missing">Service logs are unavailable. Start or restart MonetSU.</string>
+    <string name="ms_crash_log">Crash log</string>
+    <string name="ms_log_loading">Loading log…</string>
+    <string name="ms_crash_empty">No MonetSU crashes recorded.</string>
+    <string name="ms_log_export">Export log</string>
+    <string name="ms_log_share">Share log</string>
+    <string name="ms_crash_exported">Crash log exported.</string>
+    <string name="ms_log_action_failed">Could not export or share the log.</string>
 </resources>

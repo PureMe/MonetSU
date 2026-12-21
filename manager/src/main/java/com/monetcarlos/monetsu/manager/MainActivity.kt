@@ -35,6 +35,10 @@ import com.kyant.backdrop.backdrops.*
 import com.monetcarlos.monetsu.MonetSU
 import com.monetcarlos.monetsu.manager.adb.*
 import com.monetcarlos.monetsu.manager.authorization.AuthorizationManager
+import com.monetcarlos.monetsu.RuntimeLog
+import com.monetcarlos.monetsu.manager.diagnostics.CrashLogActivity
+import com.monetcarlos.monetsu.manager.diagnostics.Diagnostics
+import com.monetcarlos.monetsu.manager.diagnostics.RuntimeLogsActivity
 import com.monetcarlos.monetsu.manager.glass.*
 import com.monetcarlos.monetsu.manager.ktx.*
 import com.monetcarlos.monetsu.manager.receiver.BootCompleteReceiver
@@ -75,6 +79,7 @@ private data class RunningService(val uid: Int, val apiVersion: Int) {
 
 class MainActivity : LocalizedActivity() {
     private var tab by mutableIntStateOf(0)
+    private var loggingEnabled by mutableStateOf(true)
     private var appearance by mutableStateOf(Appearance.SYSTEM)
     private var sheet by mutableStateOf<Sheet?>(null)
     private var licenseName by mutableStateOf<String?>(null)
@@ -83,8 +88,14 @@ class MainActivity : LocalizedActivity() {
     private var loadFailed by mutableStateOf(false)
     private var query by mutableStateOf("")
     private var refreshJob:Job? = null
-    private val connected = MonetSU.OnBinderReceivedListener { reload() }
-    private val disconnected = MonetSU.OnBinderDeadListener { reload() }
+    private val connected = MonetSU.OnBinderReceivedListener {
+        RuntimeLog.add("Service connected")
+        reload()
+    }
+    private val disconnected = MonetSU.OnBinderDeadListener {
+        RuntimeLog.add("Service disconnected")
+        reload()
+    }
     private val boot by lazy { ComponentName(this, BootCompleteReceiver::class.java) }
     private val hdr by lazy { GlassHdr(this) }
 
@@ -127,6 +138,7 @@ class MainActivity : LocalizedActivity() {
                 val root = current.uid == 0
                 MonetSUSettings.setLastLaunchMode(if(root) MonetSUSettings.LaunchMethod.ROOT else MonetSUSettings.LaunchMethod.ADB)
                 clients = withContext(Dispatchers.IO) {
+                    Diagnostics.readServiceLog()
                     AuthorizationManager.getPackages().mapNotNull { pi ->
                         val ai = pi.applicationInfo ?: return@mapNotNull null
                         val icon = runCatching { AppIconCache.getOrLoadBitmap(this@MainActivity,ai,ai.uid/100000,120)?.asImageBitmap() }.getOrNull()
@@ -142,6 +154,7 @@ class MainActivity : LocalizedActivity() {
         super.onCreate(state)
         enableEdgeToEdge()
         tab = state?.getInt("tab") ?: 0
+        loggingEnabled = Diagnostics.isLoggingEnabled()
         appearance = Appearance.entries.first { it.nightMode == MonetSUSettings.getNightMode() }
         onBackPressedDispatcher.addCallback(this) {
             if(sheet != null) dismissSheet() else if(tab!=0) tab=0 else finish()
@@ -237,6 +250,12 @@ class MainActivity : LocalizedActivity() {
                 Line(stringResource(R.string.ms_terminal),stringResource(R.string.ms_terminal_subtitle)) { startActivity(Intent(this@MainActivity,ShellTutorialActivity::class.java)) }
                 Rule()
                 Line(stringResource(R.string.ms_super_tools),if(hasSuperMonet) stringResource(R.string.ms_open_super) else stringResource(R.string.ms_download_super), click = ::openSuperMonet)
+                if (loggingEnabled) {
+                    Rule()
+                    Line(stringResource(R.string.ms_live_log)) {
+                        startActivity(Intent(this@MainActivity, RuntimeLogsActivity::class.java))
+                    }
+                }
             }
         }
     }
@@ -311,6 +330,24 @@ class MainActivity : LocalizedActivity() {
                 }
                 Rule()
                 Line(stringResource(R.string.ms_developer_options),stringResource(R.string.ms_developer_hint)) { developerOptions() }
+            }
+            Block {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Label(stringResource(R.string.ms_live_log_toggle), 17, modifier = Modifier.weight(1f))
+                    Switch(loggingEnabled, stringResource(R.string.ms_live_log_toggle)) { enabled ->
+                        Diagnostics.setLoggingEnabled(enabled)
+                        loggingEnabled = enabled
+                        lifecycleScope.launch(Dispatchers.IO) { Diagnostics.readServiceLog() }
+                    }
+                }
+                Rule()
+                Line(stringResource(R.string.ms_crash_log)) {
+                    startActivity(Intent(this@MainActivity, CrashLogActivity::class.java))
+                }
             }
             Block {
                 Line(stringResource(R.string.ms_about),BuildConfig.VERSION_NAME) { sheet = Sheet.ABOUT }

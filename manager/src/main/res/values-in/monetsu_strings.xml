@@ -107,4 +107,18 @@
     <string name="ms_wireless_discovery">Mencari debugging nirkabel di ponsel ini. Pastikan fitur aktif dan MonetSU sudah disandingkan.</string>
     <string name="ms_wireless_hint">Sandingkan MonetSU saat pertama digunakan. Setelah reboot, aktifkan debugging nirkabel untuk memulai kembali.</string>
     <string name="ms_wireless_start">Mulai secara nirkabel</string>
+    <string name="ms_pair_again">Sandingkan ulang</string>
+    <string name="ms_live_log">Lihat log langsung</string>
+    <string name="ms_live_log_toggle">Pencatatan langsung</string>
+    <string name="ms_log_manager">Aplikasi MonetSU</string>
+    <string name="ms_log_service">Layanan MonetSU</string>
+    <string name="ms_log_empty">Belum ada peristiwa.</string>
+    <string name="ms_log_service_missing">Log layanan tidak tersedia. Mulai atau mulai ulang MonetSU.</string>
+    <string name="ms_crash_log">Log kerusakan</string>
+    <string name="ms_log_loading">Memuat log…</string>
+    <string name="ms_crash_empty">Belum ada kerusakan MonetSU yang dicatat.</string>
+    <string name="ms_log_export">Ekspor log</string>
+    <string name="ms_log_share">Bagikan log</string>
+    <string name="ms_crash_exported">Log kerusakan diekspor.</string>
+    <string name="ms_log_action_failed">Log tidak dapat diekspor atau dibagikan.</string>
 </resources>

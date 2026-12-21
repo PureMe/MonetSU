@@ -107,4 +107,18 @@
     <string name="ms_wireless_discovery">جارٍ البحث عن التصحيح اللاسلكي على هذا الهاتف. تأكّد من تفعيله ومن اقتران MonetSU.</string>
     <string name="ms_wireless_hint">أقرن MonetSU عند الاستخدام الأول. بعد إعادة التشغيل، فعّل التصحيح اللاسلكي للتشغيل مجددًا.</string>
     <string name="ms_wireless_start">التشغيل اللاسلكي</string>
+    <string name="ms_pair_again">إعادة الاقتران</string>
+    <string name="ms_live_log">عرض السجل المباشر</string>
+    <string name="ms_live_log_toggle">التسجيل المباشر</string>
+    <string name="ms_log_manager">تطبيق MonetSU</string>
+    <string name="ms_log_service">خدمة MonetSU</string>
+    <string name="ms_log_empty">لا توجد أحداث بعد.</string>
+    <string name="ms_log_service_missing">سجل الخدمة غير متاح. شغّل MonetSU أو أعد تشغيله.</string>
+    <string name="ms_crash_log">سجل الأعطال</string>
+    <string name="ms_log_loading">جارٍ تحميل السجل…</string>
+    <string name="ms_crash_empty">لا توجد أعطال مسجلة لتطبيق MonetSU.</string>
+    <string name="ms_log_export">تصدير السجل</string>
+    <string name="ms_log_share">مشاركة السجل</string>
+    <string name="ms_crash_exported">تم تصدير سجل الأعطال.</string>
+    <string name="ms_log_action_failed">تعذّر تصدير السجل أو مشاركته.</string>
 </resources>

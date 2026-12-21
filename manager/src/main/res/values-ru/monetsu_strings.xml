@@ -107,4 +107,18 @@
     <string name="ms_wireless_discovery">Поиск беспроводной отладки на телефоне. Убедитесь, что она включена и MonetSU сопряжён.</string>
     <string name="ms_wireless_hint">При первом запуске выполните сопряжение. После перезагрузки снова включите беспроводную отладку.</string>
     <string name="ms_wireless_start">Беспроводной запуск</string>
+    <string name="ms_pair_again">Повторить сопряжение</string>
+    <string name="ms_live_log">Открыть журнал работы</string>
+    <string name="ms_live_log_toggle">Журнал работы</string>
+    <string name="ms_log_manager">Приложение MonetSU</string>
+    <string name="ms_log_service">Служба MonetSU</string>
+    <string name="ms_log_empty">Пока нет событий.</string>
+    <string name="ms_log_service_missing">Журнал службы недоступен. Запустите или перезапустите MonetSU.</string>
+    <string name="ms_crash_log">Журнал сбоев</string>
+    <string name="ms_log_loading">Загрузка журнала…</string>
+    <string name="ms_crash_empty">Сбоев MonetSU не зарегистрировано.</string>
+    <string name="ms_log_export">Экспорт журнала</string>
+    <string name="ms_log_share">Поделиться журналом</string>
+    <string name="ms_crash_exported">Журнал сбоев экспортирован.</string>
+    <string name="ms_log_action_failed">Не удалось экспортировать журнал или поделиться им.</string>
 </resources>

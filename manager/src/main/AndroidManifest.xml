@@ -73,6 +73,23 @@
             android:name=".shell.ShellTutorialActivity"
             android:label="@string/home_terminal_title" />
         <activity
+            android:name=".diagnostics.CrashLogActivity"
+            android:directBootAware="false"
+            android:exported="false" />
+        <activity
+            android:name=".diagnostics.RuntimeLogsActivity"
+            android:exported="false" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.crash-files"
+            android:directBootAware="false"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/monetsu_crash_paths" />
+        </provider>
+        <activity
             android:name=".starter.StarterActivity"
             android:label="@string/starter" />
         <activity

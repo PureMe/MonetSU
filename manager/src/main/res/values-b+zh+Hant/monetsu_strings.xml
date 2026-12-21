@@ -107,4 +107,18 @@
     <string name="ms_wireless_discovery">正在搜尋此手機上的無線偵錯服務。請確認已開啟無線偵錯並完成 MonetSU 配對。</string>
     <string name="ms_wireless_hint">第一次使用請先配對。手機重新開機後，再開啟無線偵錯即可啟動。</string>
     <string name="ms_wireless_start">無線啟動</string>
+    <string name="ms_pair_again">重新配對</string>
+    <string name="ms_live_log">檢視即時執行記錄</string>
+    <string name="ms_live_log_toggle">即時執行記錄</string>
+    <string name="ms_log_manager">MonetSU 應用程式</string>
+    <string name="ms_log_service">MonetSU 服務</string>
+    <string name="ms_log_empty">目前沒有執行記錄</string>
+    <string name="ms_log_service_missing">目前沒有服務記錄，請啟動或重新啟動 MonetSU 服務。</string>
+    <string name="ms_crash_log">當機記錄</string>
+    <string name="ms_log_loading">正在讀取記錄…</string>
+    <string name="ms_crash_empty">目前沒有 MonetSU 當機記錄。</string>
+    <string name="ms_log_export">匯出記錄</string>
+    <string name="ms_log_share">分享記錄</string>
+    <string name="ms_crash_exported">已匯出當機記錄。</string>
+    <string name="ms_log_action_failed">無法匯出或分享記錄。</string>
 </resources>

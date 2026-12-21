@@ -12,10 +12,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import com.monetcarlos.monetsu.manager.AppConstants.EXTRA
+import com.monetcarlos.monetsu.RuntimeLog
 import com.monetcarlos.monetsu.manager.R
 import com.monetcarlos.monetsu.manager.MonetSUSettings
 import com.monetcarlos.monetsu.manager.adb.AdbClient
 import com.monetcarlos.monetsu.manager.adb.AdbPairingTutorialActivity
+import com.monetcarlos.monetsu.manager.adb.PairingStatus
 import android.content.Intent
 import com.monetcarlos.monetsu.manager.adb.AdbKey
 import com.monetcarlos.monetsu.manager.adb.AdbKeyException
@@ -107,7 +109,10 @@ class StarterActivity : LocalizedActivity() {
                     is SSLProtocolException -> {
                         val certificateAlert = listOf("CERTIFICATE_UNKNOWN", "BAD_CERTIFICATE", "CERTIFICATE_REQUIRED")
                             .any { alert -> failure.message?.contains(alert, ignoreCase = true) == true }
-                        if (certificateAlert) R.string.ms_pair_required else R.string.ms_start_failed
+                        if (certificateAlert) {
+                            PairingStatus.requirePairing()
+                            R.string.ms_pair_required
+                        } else R.string.ms_start_failed
                     }
                     else -> R.string.ms_start_failed
                 }
@@ -149,6 +154,7 @@ private class ViewModel(private val context: Context, root: Boolean, host: Strin
     }
 
     private fun postResult(throwable: Throwable? = null) {
+        if (throwable != null) RuntimeLog.add("Startup failure: " + throwable.javaClass.simpleName)
         if (throwable == null)
             _output.postValue(Resource.success(sb.toString()))
         else
@@ -156,6 +162,7 @@ private class ViewModel(private val context: Context, root: Boolean, host: Strin
     }
 
     private fun startRoot() {
+        RuntimeLog.add("Root startup requested")
         sb.append(context.getString(R.string.ms_starting_root)).append('\n').append('\n')
         postResult()
 
@@ -187,6 +194,7 @@ private class ViewModel(private val context: Context, root: Boolean, host: Strin
     }
 
     private fun startAdb(host: String, port: Int) {
+        RuntimeLog.add("Wireless ADB startup requested")
         sb.append(context.getString(R.string.ms_connecting_port, port)).append('\n').append('\n')
         postResult()
 
@@ -203,6 +211,7 @@ private class ViewModel(private val context: Context, root: Boolean, host: Strin
 
             AdbClient(host, port, key).runCatching {
                 connect()
+                PairingStatus.confirm()
                 shellCommand(Starter.internalCommand) {
                     sb.append(String(it))
                     postResult()

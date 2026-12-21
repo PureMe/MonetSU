@@ -107,4 +107,18 @@
     <string name="ms_wireless_discovery">Bu telefonda kablosuz hata ayıklama aranıyor. Açık olduğundan ve MonetSU’nun eşlendiğinden emin olun.</string>
     <string name="ms_wireless_hint">İlk kullanımda MonetSU’yu eşleyin. Telefon yeniden başlatılırsa kablosuz hata ayıklamayı tekrar açın.</string>
     <string name="ms_wireless_start">Kablosuz başlat</string>
+    <string name="ms_pair_again">Yeniden eşle</string>
+    <string name="ms_live_log">Canlı günlüğü görüntüle</string>
+    <string name="ms_live_log_toggle">Canlı günlük kaydı</string>
+    <string name="ms_log_manager">MonetSU uygulaması</string>
+    <string name="ms_log_service">MonetSU hizmeti</string>
+    <string name="ms_log_empty">Henüz olay yok.</string>
+    <string name="ms_log_service_missing">Hizmet günlüğü kullanılamıyor. MonetSU’yu başlatın veya yeniden başlatın.</string>
+    <string name="ms_crash_log">Çökme günlüğü</string>
+    <string name="ms_log_loading">Günlük yükleniyor…</string>
+    <string name="ms_crash_empty">MonetSU için çökme kaydı yok.</string>
+    <string name="ms_log_export">Günlüğü dışa aktar</string>
+    <string name="ms_log_share">Günlüğü paylaş</string>
+    <string name="ms_crash_exported">Çökme günlüğü dışa aktarıldı.</string>
+    <string name="ms_log_action_failed">Günlük dışa aktarılamadı veya paylaşılamadı.</string>
 </resources>

@@ -107,4 +107,18 @@
     <string name="ms_wireless_discovery">正在查找本机的无线调试服务。请确认已开启无线调试并完成 MonetSU 配对。</string>
     <string name="ms_wireless_hint">首次使用请先配对。手机重启后，重新打开无线调试即可再次启动。</string>
     <string name="ms_wireless_start">无线启动</string>
+    <string name="ms_pair_again">重新配对</string>
+    <string name="ms_live_log">查看实时运行日志</string>
+    <string name="ms_live_log_toggle">实时运行日志</string>
+    <string name="ms_log_manager">MonetSU 应用</string>
+    <string name="ms_log_service">MonetSU 服务</string>
+    <string name="ms_log_empty">暂无运行记录</string>
+    <string name="ms_log_service_missing">暂无服务日志，请启动或重启 MonetSU 服务。</string>
+    <string name="ms_crash_log">闪退日志</string>
+    <string name="ms_log_loading">正在读取日志…</string>
+    <string name="ms_crash_empty">暂无 MonetSU 闪退记录。</string>
+    <string name="ms_log_export">导出日志</string>
+    <string name="ms_log_share">分享日志</string>
+    <string name="ms_crash_exported">已导出闪退日志。</string>
+    <string name="ms_log_action_failed">未能导出或分享日志。</string>
 </resources>

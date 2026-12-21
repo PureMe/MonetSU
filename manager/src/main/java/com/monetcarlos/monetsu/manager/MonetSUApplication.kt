@@ -4,6 +4,8 @@ package com.monetcarlos.monetsu.manager
 import android.app.Application
 import android.os.Build
 import com.topjohnwu.superuser.Shell
+import com.monetcarlos.monetsu.manager.diagnostics.CrashJournal
+import com.monetcarlos.monetsu.manager.diagnostics.Diagnostics
 import com.monetcarlos.monetsu.manager.ktx.logd
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.core.util.BuildUtils.atLeast30
@@ -30,7 +32,9 @@ class MonetSUApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         application = this
+        CrashJournal.install(this)
         MonetSUSettings.initialize(this)
+        Diagnostics.initialize()
         MonetSUSettings.applyNightMode(this)
     }
 

@@ -53,6 +53,7 @@ import rikka.hidden.compat.UserManagerApis;
 import rikka.parcelablelist.ParcelableListSlice;
 import rikka.rish.RishConfig;
 import com.monetcarlos.monetsu.MonetSUApiConstants;
+import com.monetcarlos.monetsu.RuntimeLog;
 import com.monetcarlos.monetsu.server.api.IContentProviderUtils;
 import com.monetcarlos.monetsu.server.util.HandlerUtil;
 import com.monetcarlos.monetsu.server.util.UserHandleCompat;
@@ -159,6 +160,7 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
     @Override
     public void exit() {
         enforceManagerPermission("exit");
+        RuntimeLog.add("Service stop requested");
         LOGGER.i("exit");
         System.exit(0);
     }
@@ -285,6 +287,8 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
 
         boolean allowed = data.getBoolean(REQUEST_PERMISSION_REPLY_ALLOWED);
         boolean onetime = data.getBoolean(REQUEST_PERMISSION_REPLY_IS_ONETIME);
+        RuntimeLog.add("Authorization " + (allowed ? "allowed" : "denied") + " for UID " + requestUid
+                + (onetime ? " (session)" : ""));
 
         LOGGER.i("dispatchPermissionConfirmationResult: uid=%d, pid=%d, requestCode=%d, allowed=%s, onetime=%s",
                 requestUid, requestPid, requestCode, Boolean.toString(allowed), Boolean.toString(onetime));
@@ -328,6 +332,7 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
 
         if ((mask & ConfigManager.MASK_PERMISSION) != 0) {
             boolean allowed = (value & ConfigManager.FLAG_ALLOWED) != 0;
+            RuntimeLog.add("Authorization " + (allowed ? "enabled" : "revoked") + " for UID " + uid);
 
 
             List<ClientRecord> records = clientManager.findClients(uid);
@@ -390,6 +395,19 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
     @Override
     public boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
         //LOGGER.d("transact: code=%d, calling uid=%d", code, Binder.getCallingUid());
+        if (code == ServerConstants.BINDER_TRANSACTION_RUNTIME_LOG) {
+            if (!checkCallerManagerPermission("runtimeLog", Binder.getCallingUid(), Binder.getCallingPid())) {
+                throw new SecurityException("Only the MonetSU manager can read runtime logs");
+            }
+            data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            boolean enabled = data.readBoolean();
+            if (RuntimeLog.setEnabled(enabled) && enabled) {
+                RuntimeLog.add("Service active in " + (OsUtils.getUid() == 0 ? "Root" : "ADB") + " mode");
+            }
+            reply.writeNoException();
+            reply.writeStringList(RuntimeLog.snapshot());
+            return true;
+        }
         if (code == ServerConstants.BINDER_TRANSACTION_getApplications) {
             enforceManagerPermission("getApplications");
             data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);

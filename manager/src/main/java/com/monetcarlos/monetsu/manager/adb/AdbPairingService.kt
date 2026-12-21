@@ -11,9 +11,13 @@ import android.os.IBinder
 import android.util.Log
 import androidx.lifecycle.Observer
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import com.monetcarlos.monetsu.manager.AppLanguage
+import com.monetcarlos.monetsu.RuntimeLog
 import com.monetcarlos.monetsu.manager.R
 import com.monetcarlos.monetsu.manager.MonetSUSettings
 import rikka.core.ktx.unsafeLazy
@@ -53,16 +57,21 @@ class AdbPairingService : Service() {
         }
     }
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var adbMdns: AdbMdns? = null
+    private var pairingPort = -1
 
     private val observer = Observer<Int> { port ->
-        Log.i(tag, "Pairing service port: $port")
-        if (port <= 0) return@Observer
-
-        // Since the service could be killed before user finishing input,
-        // we need to put the port into Intent
-        val notification = createInputNotification(port)
-
+        if (PairingStatus.phase.value != PairingStatus.Phase.SEARCHING &&
+            PairingStatus.phase.value != PairingStatus.Phase.CODE_FOUND) return@Observer
+        pairingPort = port
+        val notification = if (port > 0) {
+            PairingStatus.update(PairingStatus.Phase.CODE_FOUND)
+            createInputNotification(port)
+        } else {
+            PairingStatus.update(PairingStatus.Phase.SEARCHING)
+            searchingNotification
+        }
         getSystemService(NotificationManager::class.java).notify(notificationId, notification)
     }
 
@@ -119,12 +128,14 @@ class AdbPairingService : Service() {
                 }
             }
         }
-        return START_REDELIVER_INTENT
+        return START_NOT_STICKY
     }
 
     private fun startSearch() {
         if (started) return
         started = true
+        PairingStatus.update(PairingStatus.Phase.SEARCHING)
+        RuntimeLog.add("Wireless pairing search started")
         adbMdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).apply { start() }
     }
 
@@ -141,35 +152,38 @@ class AdbPairingService : Service() {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        scope.cancel()
         stopSearch()
+        PairingStatus.finishSearch()
+        super.onDestroy()
     }
 
     private fun onStart(): Notification {
+        if (PairingStatus.phase.value == PairingStatus.Phase.CONNECTING) return workingNotification
         startSearch()
-        return searchingNotification
+        return if (pairingPort > 0) createInputNotification(pairingPort) else searchingNotification
     }
 
     private fun onInput(code: String, port: Int): Notification {
-        GlobalScope.launch(Dispatchers.IO) {
-            val host = "127.0.0.1"
-
-            val key = try {
-                AdbKey(PreferenceAdbKeyStore(MonetSUSettings.getPreferences()), "monetsu")
-            } catch (e: Throwable) {
-                e.printStackTrace()
-                return@launch
+        if (PairingStatus.phase.value == PairingStatus.Phase.CONNECTING) return workingNotification
+        PairingStatus.update(PairingStatus.Phase.CONNECTING)
+        stopSearch()
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val key = try {
+                        AdbKey(PreferenceAdbKeyStore(MonetSUSettings.getPreferences()), "monetsu")
+                    } catch (e: Exception) {
+                        throw AdbKeyException(e)
+                    }
+                    AdbPairingClient("127.0.0.1", port, code, key).use { it.start() }
+                }
             }
-
-            AdbPairingClient(host, port, code, key).runCatching {
-                start()
-            }.onFailure {
-                handleResult(false, it)
-            }.onSuccess {
-                handleResult(it, null)
-            }
+            result.fold(
+                onSuccess = { handleResult(it, null) },
+                onFailure = { handleResult(false, it) }
+            )
         }
-
         return workingNotification
     }
 
@@ -180,6 +194,8 @@ class AdbPairingService : Service() {
         val text: String?
 
         if (success) {
+            PairingStatus.confirm()
+            RuntimeLog.add("Wireless pairing succeeded")
             Log.i(tag, "Pair succeed")
 
             title = localizedString(R.string.notification_adb_pairing_succeed_title)
@@ -187,6 +203,8 @@ class AdbPairingService : Service() {
 
             stopSearch()
         } else {
+            PairingStatus.update(PairingStatus.Phase.FAILED)
+            RuntimeLog.add("Wireless pairing failed")
             title = localizedString(R.string.notification_adb_pairing_failed_title)
 
             text = when (exception) {
