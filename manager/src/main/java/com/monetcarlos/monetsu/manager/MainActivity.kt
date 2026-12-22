@@ -767,7 +767,13 @@ class MainActivity : LocalizedActivity() {
                 else -> stringResource(R.string.ms_service_mode_idle)
             }
         }
-        val warningColor = if (isSystemInDarkTheme()) Color(0xFFFFB4A7) else Color(0xFF9F2E26)
+        val dark = isSystemInDarkTheme()
+        val signatureColor = when {
+            official && dark -> Color(0xFF86E0AA)
+            official -> Color(0xFF187344)
+            dark -> Color(0xFFFFB36B)
+            else -> Color(0xFFA34B00)
+        }
         Column(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -804,7 +810,7 @@ class MainActivity : LocalizedActivity() {
             Label(
                 stringResource(if (official) R.string.ms_signature_safe else R.string.ms_signature_third_party),
                 14,
-                if (official) muted() else warningColor,
+                signatureColor,
                 FontWeight.Medium
             )
         }
