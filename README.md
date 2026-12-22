@@ -37,4 +37,6 @@ MonetSU 是 Android 12 及以上版本的独立授权管理器，包名为 `com.
 
 ## 来源与许可
 
+MonetSU 由 MonetCarlos 维护，源码发布于 [MonetSU 官方 GitHub 仓库](https://github.com/monetcarlos2026/MonetSU)。再分发源码或 APK 时，请按适用许可证保留 [NOTICE](NOTICE) 中与所分发内容有关的署名和来源信息。
+
 本项目独立修改自 [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku/tree/b844bc491f1790c72328e1a8e5b2349f8978f0ea)，并内含 [Shizuku-API](https://github.com/RikkaApps/Shizuku-API/tree/a27f6e4151ba7b39965ca47edb2bf0aeed7102e5) 的适配版本。界面控件来自超级莫奈 2.2.22，包含 [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) 的改编代码。详见 [NOTICE](NOTICE)、[Apache 2.0](LICENSE) 和 [API 的 MIT 许可](api/LICENSE)。

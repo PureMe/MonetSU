@@ -1,4 +1,6 @@
-MonetSU 1.0.0 — MonetCarlos
+MonetSU — MonetCarlos
+Official source repository: https://github.com/monetcarlos2026/MonetSU
+
 Independent modification of RikkaApps/Shizuku (Apache License 2.0),
 revision b844bc491f1790c72328e1a8e5b2349f8978f0ea.
 The modified management UI, package identifiers, starter, server,
