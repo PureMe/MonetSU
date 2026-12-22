@@ -1,0 +1,12 @@
+// The official MonetSU maintainer sets this ceiling for downstream builds.
+final int upstreamMajorLimit = 40
+final String declaredVersion = rootProject.ext.versionName
+def major = declaredVersion =~ /^([0-9]+)(?:\.|$)/
+
+if (!major.find()) {
+    throw new GradleException("MonetSU versionName must start with a numeric major version: ${declaredVersion}")
+}
+if (major.group(1).toBigInteger() > upstreamMajorLimit) {
+    throw new GradleException(
+            "Version ${declaredVersion} exceeds the official MonetSU major-version ceiling (${upstreamMajorLimit}).")
+}
