@@ -5,7 +5,7 @@
 <h1 align="center">MonetSU</h1>
 
 <p align="center">
-  <strong>基于 Shizuku 的 Android 授权管理器，支持无线调试、电脑 ADB 和 Root 启动，提供应用授权、ADB 插件和终端工具</strong>
+  <strong>支持无线调试、电脑 ADB 和 Root 启动，提供应用授权、ADB 插件和终端工具</strong>
 </p>
 
 <p align="center">
