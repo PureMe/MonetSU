@@ -1,6 +1,25 @@
-# MonetSU
+<p align="center">
+  <img src="manager/src/main/res/drawable-nodpi/ic_launcher.png" alt="MonetSU 应用图标" width="120" height="120">
+</p>
 
-MonetSU 是 Android 12 及以上版本的独立授权管理器，包名为 `com.monetcarlos.monetsu`。界面复用超级莫奈的玻璃按钮、开关、底栏、配色和图标。服务可以通过电脑 ADB、无线调试或已有的 Root 环境启动。
+<h1 align="center">MonetSU</h1>
+
+<p align="center">
+  <strong>基于 Shizuku 的 Android 授权管理器，支持无线调试、电脑 ADB 和 Root 启动，提供应用授权、ADB 插件和终端工具</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/monetcarlos2026/MonetSU"><img src="docs/badges/github.svg" alt="GitHub · monetcarlos2026/MonetSU"></a>
+  <a href="LICENSE"><img src="docs/badges/license.svg" alt="License · Apache-2.0"></a>
+</p>
+
+<p align="center">
+  <a href="#兼容性"><img src="docs/badges/android.svg" alt="Android 12 及以上"></a>
+  <a href="#兼容性"><img src="docs/badges/api-level.svg" alt="Android API Level 31 及以上"></a>
+  <a href="#兼容性"><img src="docs/badges/shizuku-api.svg" alt="兼容 Shizuku API 13.6"></a>
+</p>
+
+应用包名为 `com.monetcarlos.monetsu`。界面复用超级莫奈的玻璃按钮、开关、底栏、配色和图标。
 
 ## 使用说明
 
@@ -40,3 +59,10 @@ MonetSU 是 Android 12 及以上版本的独立授权管理器，包名为 `com.
 MonetSU 由 MonetCarlos 维护，源码发布于 [MonetSU 官方 GitHub 仓库](https://github.com/monetcarlos2026/MonetSU)。再分发源码或 APK 时，请按适用许可证保留 [NOTICE](NOTICE) 中与所分发内容有关的署名和来源信息。
 
 本项目独立修改自 [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku/tree/b844bc491f1790c72328e1a8e5b2349f8978f0ea)，并内含 [Shizuku-API](https://github.com/RikkaApps/Shizuku-API/tree/a27f6e4151ba7b39965ca47edb2bf0aeed7102e5) 的适配版本。界面控件来自超级莫奈 2.2.22，包含 [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) 的改编代码。详见 [NOTICE](NOTICE)、[Apache 2.0](LICENSE) 和 [API 的 MIT 许可](api/LICENSE)。
+
+### MonetSU 名称使用
+
+依据 [Apache-2.0 第 6 条](LICENSE)，使用 MonetSU 项目名称作为第三方应用品牌须另行取得 MonetCarlos 的许可。
+
+- 未经许可，第三方应用及衍生版本不得以 `MonetSU` 或 `MonetSU+`、`MonetSU Plus`、`MonetSU Pro` 等易混淆的变体命名，也不得将这些名称用作其包名、应用 ID 或自定义权限名称的组成部分。
+- 可以合理引用 MonetSU 名称来注明源码来源、保留 [NOTICE](NOTICE) 署名或说明兼容性，例如「基于 MonetSU」或「兼容 MonetSU」。客户端可按公开接口约定引用 MonetSU 已定义的权限名称。
