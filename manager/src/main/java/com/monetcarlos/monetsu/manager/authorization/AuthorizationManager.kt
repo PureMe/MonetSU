@@ -2,6 +2,7 @@
 package com.monetcarlos.monetsu.manager.authorization
 
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.Parcel
 import com.monetcarlos.monetsu.server.ServerConstants
@@ -17,6 +18,13 @@ internal enum class AppPermission {
 }
 
 internal class AppInventoryUnavailable : IllegalStateException()
+
+internal data class AppAuthorizationDiagnostics(
+    val permission: AppPermission,
+    val denied: Boolean,
+    val connectedAt: Long,
+    val requestedAt: Long,
+)
 
 object AuthorizationManager {
 
@@ -50,12 +58,32 @@ object AuthorizationManager {
         readPackages(ServerConstants.BINDER_TRANSACTION_GET_INSTALLED_APPLICATIONS)
             ?: throw AppInventoryUnavailable()
 
-    internal fun status(uid: Int): AppPermission {
-        val flags = MonetSU.getFlagsForUid(uid, MASK_PERMISSION or ServerConstants.FLAG_SESSION_ALLOWED)
-        return when {
+    internal fun status(uid: Int): AppPermission =
+        permissionFrom(MonetSU.getFlagsForUid(uid, MASK_PERMISSION or ServerConstants.FLAG_SESSION_ALLOWED))
+
+    private fun permissionFrom(flags: Int): AppPermission =
+        when {
             flags and FLAG_ALLOWED != 0 -> AppPermission.PERMANENT
             flags and ServerConstants.FLAG_SESSION_ALLOWED != 0 -> AppPermission.SESSION
             else -> AppPermission.NONE
+        }
+
+    internal fun diagnostics(uid: Int, packageName: String): AppAuthorizationDiagnostics? {
+        val binder = checkNotNull(MonetSU.getBinder())
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(MonetSUApiConstants.BINDER_DESCRIPTOR)
+            data.writeInt(uid)
+            data.writeString(packageName)
+            if (!binder.transact(ServerConstants.BINDER_TRANSACTION_AUTHORIZATION_DIAGNOSTICS, data, reply, 0)) return null
+            reply.readException()
+            if (!reply.readBoolean()) throw PackageManager.NameNotFoundException(packageName)
+            val flags = reply.readInt()
+            AppAuthorizationDiagnostics(permissionFrom(flags), flags and FLAG_DENIED != 0, reply.readLong(), reply.readLong())
+        } finally {
+            reply.recycle()
+            data.recycle()
         }
     }
 

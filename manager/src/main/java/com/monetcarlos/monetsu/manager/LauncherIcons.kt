@@ -34,10 +34,12 @@ internal enum class LauncherIconStyle(
 internal object LauncherIcons {
     const val STYLE_KEY = "launcher_icon_style"
     private const val SHORTCUT_ID = "monetsu_custom_icon"
-    private const val PENDING_PIN = "pending_launcher_icon_pin"
+    const val PENDING_PIN = "pending_launcher_icon_pin"
     private const val PIN_TOKEN = "pin_token"
     private val prefs get() = MonetSUSettings.getPreferences()
     private val builtIn = listOf(LauncherIconStyle.SYSTEM, LauncherIconStyle.LIGHT, LauncherIconStyle.DARK)
+
+    enum class PhotoResult { UPDATED, REQUESTED, UNAVAILABLE }
 
     fun current(): LauncherIconStyle = LauncherIconStyle.entries.firstOrNull {
         it.name == prefs.getString(STYLE_KEY, null)
@@ -70,8 +72,13 @@ internal object LauncherIcons {
 
     fun canCustomize(context: Context): Boolean {
         val manager = context.getSystemService(ShortcutManager::class.java)
-        return manager.isRequestPinShortcutSupported || manager.pinnedShortcuts.any { it.id == SHORTCUT_ID }
+        return manager.isRequestPinShortcutSupported || hasPinnedIcon(context)
     }
+
+    fun hasPinnedIcon(context: Context): Boolean =
+        context.getSystemService(ShortcutManager::class.java).pinnedShortcuts.any { it.id == SHORTCUT_ID }
+
+    fun hasPendingPin(): Boolean = prefs.contains(PENDING_PIN)
 
     fun readPhoto(context: Context, uri: Uri): Bitmap {
         val decoded = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
@@ -87,23 +94,27 @@ internal object LauncherIcons {
         return Bitmap.createScaledBitmap(square, 192, 192, true)
     }
 
-    fun applyPhoto(context: Context, bitmap: Bitmap): Boolean {
+    fun applyPhoto(context: Context, bitmap: Bitmap): PhotoResult {
         val manager = context.getSystemService(ShortcutManager::class.java)
         val info = shortcut(context, Icon.createWithBitmap(bitmap))
-        if (manager.pinnedShortcuts.any { it.id == SHORTCUT_ID }) {
-            if (!manager.updateShortcuts(listOf(info))) return false
+        if (hasPinnedIcon(context)) {
+            if (!manager.updateShortcuts(listOf(info))) return PhotoResult.UNAVAILABLE
             saveStyle(LauncherIconStyle.CUSTOM)
-            return true
+            return PhotoResult.UPDATED
         }
-        if (!manager.isRequestPinShortcutSupported) return false
+        if (!manager.isRequestPinShortcutSupported) return PhotoResult.UNAVAILABLE
         val token = UUID.randomUUID().toString()
         val callback = Intent(context, LauncherIconPinnedReceiver::class.java).putExtra(PIN_TOKEN, token)
         val pending = PendingIntent.getBroadcast(context, 0, callback,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         prefs.edit().putString(PENDING_PIN, token).apply()
-        val requested = manager.requestPinShortcut(info, pending.intentSender)
-        if (!requested) prefs.edit().remove(PENDING_PIN).apply()
-        return requested
+        var requested = false
+        try {
+            requested = manager.requestPinShortcut(info, pending.intentSender)
+            return if (requested) PhotoResult.REQUESTED else PhotoResult.UNAVAILABLE
+        } finally {
+            if (!requested) prefs.edit().remove(PENDING_PIN).apply()
+        }
     }
 
     fun confirmPin(intent: Intent) {

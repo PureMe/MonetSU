@@ -4,6 +4,8 @@ package com.monetcarlos.monetsu.manager.starter
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -17,6 +19,7 @@ import com.monetcarlos.monetsu.manager.AppConstants.EXTRA
 import com.monetcarlos.monetsu.manager.R
 import com.monetcarlos.monetsu.manager.adb.AdbPairingTutorialActivity
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -29,8 +32,8 @@ class StarterActivity : SubpageActivity() {
         StarterViewModel(
             AppLanguage.localizedContext(applicationContext),
             if (intent.getBooleanExtra(EXTRA_IS_ROOT, true)) StartMode.ROOT else StartMode.WIRELESS,
-            intent.getIntExtra(EXTRA_PORT, 0).takeIf { it in 1..65535 },
-            intent.getBooleanExtra(EXTRA_OFFLINE, false)
+            intent.getBooleanExtra(EXTRA_OFFLINE, false),
+            intent.getBooleanExtra(EXTRA_REPLACE_RUNNING, false)
         )
     }
 
@@ -60,6 +63,22 @@ class StarterActivity : SubpageActivity() {
                                     finish()
                                 }
                             }
+                            if (failure in wirelessSettingsErrors) {
+                                Action(stringResource(R.string.ms_developer_options), Modifier.fillMaxWidth()) {
+                                    runCatching {
+                                        startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                                            .putExtra(":settings:fragment_args_key", "toggle_adb_wireless"))
+                                    }.onFailure {
+                                        Toast.makeText(this@StarterActivity, R.string.ms_enable_developer, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                            if (failure != R.string.ms_pair_required) {
+                                Action(stringResource(R.string.notification_adb_pairing_retry), Modifier.fillMaxWidth(), true) {
+                                    showDetails = false
+                                    viewModel.start()
+                                }
+                            }
                             if (state.report.isNotBlank()) {
                                 val label = if (showDetails) R.string.ms_hide_details else R.string.ms_details
                                 Action(stringResource(label), Modifier.fillMaxWidth()) { showDetails = !showDetails }
@@ -78,8 +97,12 @@ class StarterActivity : SubpageActivity() {
     companion object {
 
         const val EXTRA_IS_ROOT = "$EXTRA.IS_ROOT"
-        const val EXTRA_PORT = "$EXTRA.PORT"
         const val EXTRA_OFFLINE = "$EXTRA.OFFLINE"
+        const val EXTRA_REPLACE_RUNNING = "$EXTRA.REPLACE_RUNNING"
+        private val wirelessSettingsErrors = setOf(
+            R.string.ms_diag_debugging_off, R.string.ms_diag_discovery_timeout,
+            R.string.ms_diag_discovery_failed, R.string.cannot_connect_port
+        )
     }
 }
 
@@ -89,15 +112,27 @@ private data class StartScreen(
     val started: Boolean = false,
 )
 
-private class StarterViewModel(context: Context, mode: StartMode, port: Int?, offline: Boolean) : ViewModel() {
+private class StarterViewModel(
+    private val context: Context,
+    private val mode: StartMode,
+    private val offline: Boolean,
+    private val replaceRunning: Boolean,
+) : ViewModel() {
     private val output = MutableStateFlow(StartScreen(context.getString(R.string.ms_connecting)))
     val state = output.asStateFlow()
+    private var startup: Job? = null
 
     init {
-        viewModelScope.launch {
+        start()
+    }
+
+    fun start() {
+        if (startup?.isActive == true) return
+        output.value = StartScreen(context.getString(R.string.ms_connecting))
+        startup = viewModelScope.launch {
             try {
-                ServiceRecovery.runManual {
-                ServiceStartup.start(mode, StartSource.MANUAL, port = port, offline = offline) { line ->
+                ServiceRecovery.runManual(replaceRunning) {
+                    ServiceStartup.start(mode, StartSource.MANUAL, offline = offline, replaceRunning = replaceRunning) { line ->
                         output.update {
                             it.copy(report = (it.report + "\n" + line.trimEnd()).takeLast(12_000))
                         }

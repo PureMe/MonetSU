@@ -161,6 +161,21 @@ final class StudioUi {
                     path(canvas, 16, 7, 21, 12, 16, 17);
                     canvas.drawLine(14, 5, 10, 19, paint);
                 }
+                case "plug" -> {
+                    path(canvas, 8.7f, 3.5f, 8.7f, 8.5f);
+                    path(canvas, 15.3f, 3.5f, 15.3f, 8.5f);
+                    outline.rewind();
+                    outline.moveTo(5, 8.5f);
+                    outline.lineTo(19, 8.5f);
+                    outline.moveTo(6.4f, 8.5f);
+                    outline.lineTo(6.4f, 12.3f);
+                    outline.cubicTo(6.4f, 15.9f, 8.7f, 17.6f, 12, 17.6f);
+                    outline.cubicTo(15.3f, 17.6f, 17.6f, 15.9f, 17.6f, 12.3f);
+                    outline.lineTo(17.6f, 8.5f);
+                    outline.moveTo(12, 17.6f);
+                    outline.lineTo(12, 21);
+                    canvas.drawPath(outline, paint);
+                }
                 case "help" -> {
                     canvas.drawCircle(12, 12, 8.5f, paint);
                     outline.rewind();

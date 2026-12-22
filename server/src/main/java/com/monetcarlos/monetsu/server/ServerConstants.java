@@ -18,5 +18,8 @@ public class ServerConstants {
     public static final int BINDER_TRANSACTION_ADB_APP_STATUS = 10007;
     public static final int BINDER_TRANSACTION_START_ADB_APP = 10008;
     public static final int BINDER_TRANSACTION_STOP_ADB_APP = 10009;
+    public static final int BINDER_TRANSACTION_AUTHORIZATION_DIAGNOSTICS = 10010;
+    public static final int BINDER_TRANSACTION_FREEZE_APPS = 10011;
+    public static final int BINDER_TRANSACTION_SET_APP_FROZEN = 10012;
     public static final int FLAG_SESSION_ALLOWED = 1 << 16;
 }

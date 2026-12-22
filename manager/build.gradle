@@ -80,6 +80,23 @@ afterEvaluate {
     tasks.getByName('preDebugBuild').dependsOn(':shell:assembleDebug')
 }
 
+['debug', 'release'].each { buildType ->
+    def nameSuffix = buildType.capitalize()
+    def generatedAssets = layout.buildDirectory.dir("generated/compatibilityAssets/${buildType}")
+    def bundleCompat = tasks.register("bundle${nameSuffix}ShizukuCompat", Sync) {
+        dependsOn(":shizuku-compat:assemble${nameSuffix}")
+        from(project(':shizuku-compat').layout.buildDirectory.dir("outputs/apk/${buildType}"))
+        // Release builds without a signing key produce an unsigned APK, which is excluded here.
+        include("shizuku-compat-${buildType}.apk")
+        rename { 'monetsu-shizuku-compat.apk' }
+        into(generatedAssets)
+    }
+    android.sourceSets.named(buildType) { assets.srcDir(generatedAssets) }
+    tasks.configureEach {
+        if (name == "pre${nameSuffix}Build") dependsOn(bundleCompat)
+    }
+}
+
 android.applicationVariants.configureEach { variant ->
     variant.outputs.configureEach {
         outputFileName = "MonetSU-v${variant.versionName}-${variant.name}.apk"

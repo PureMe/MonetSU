@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import com.monetcarlos.monetsu.manager.AppLanguage
@@ -176,6 +177,14 @@ class AdbPairingService : Service() {
                         AdbKey(PreferenceAdbKeyStore(MonetSUSettings.getPreferences()), "monetsu")
                     } catch (e: Exception) {
                         throw AdbKeyException(e)
+                    }
+                    // Android can advertise the pairing socket before it starts listening.
+                    for (backoff in listOf(400L, 800L)) {
+                        try {
+                            return@runCatching AdbPairingClient("127.0.0.1", port, code, key).use { it.start() }
+                        } catch (_: ConnectException) {
+                            delay(backoff)
+                        }
                     }
                     AdbPairingClient("127.0.0.1", port, code, key).use { it.start() }
                 }

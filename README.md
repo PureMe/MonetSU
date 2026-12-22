@@ -33,6 +33,8 @@ MonetSU 是 Android 12 及以上版本的独立授权管理器，包名为 `com.
 
 未签名 APK 位于 `manager/build/outputs/apk/release/`。用 Android SDK 的 apksigner 在本地签名。调试可单独运行 `./gradlew :manager:assembleDebug`。两种构建共享 rish 的生成路径，请分别构建。
 
+要在发行包内附带 Shizuku 兼容插件，构建前通过环境变量提供 `MONETSU_SIGNING_STORE`、`MONETSU_SIGNING_PASSWORD` 和 `MONETSU_SIGNING_ALIAS`（默认 `monetcarlos`）。主程序与插件必须使用同一张签名证书。
+
 ## 来源与许可
 
 本项目独立修改自 [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku/tree/b844bc491f1790c72328e1a8e5b2349f8978f0ea)，并内含 [Shizuku-API](https://github.com/RikkaApps/Shizuku-API/tree/a27f6e4151ba7b39965ca47edb2bf0aeed7102e5) 的适配版本。界面控件来自超级莫奈 2.2.22，包含 [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) 的改编代码。详见 [NOTICE](NOTICE)、[Apache 2.0](LICENSE) 和 [API 的 MIT 许可](api/LICENSE)。

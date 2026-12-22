@@ -23,7 +23,7 @@ internal object ServiceRecovery {
     private const val GUARD_ENABLED = "guard_service_process"
     private const val PAUSED_BOOT = "service_manually_stopped_on_boot"
     private const val HEALTHY_MS = 60_000L
-    private val delays = longArrayOf(5_000, 15_000, 30_000)
+    private val delays = longArrayOf(2_000, 6_000, 15_000)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val prefs get() = MonetSUSettings.getPreferences()
 
@@ -44,7 +44,7 @@ internal object ServiceRecovery {
 
     fun bootNumber() = Settings.Global.getInt(application.contentResolver, Settings.Global.BOOT_COUNT, 0)
 
-    fun isEnabled() = prefs.getBoolean(ENABLED, false)
+    fun isEnabled() = prefs.getBoolean(ENABLED, true)
     fun isGuardEnabled() = prefs.getBoolean(GUARD_ENABLED, false)
 
     fun setGuardEnabled(enabled: Boolean) {
@@ -63,7 +63,7 @@ internal object ServiceRecovery {
             return
         }
         val binder = current ?: return
-        if (!isGuardEnabled() || mode != StartMode.WIRELESS || !automaticAllowed()) {
+        if (!isGuardEnabled() || mode != StartMode.WIRELESS || manualStarts != 0 || !automaticAllowed()) {
             clearGuard()
             return
         }
@@ -76,7 +76,7 @@ internal object ServiceRecovery {
     }
 
     fun automaticAllowed() =
-        UserHandleCompat.myUserId() == 0 && manualStarts == 0 && prefs.getInt(PAUSED_BOOT, -1) != bootNumber()
+        UserHandleCompat.myUserId() == 0 && prefs.getInt(PAUSED_BOOT, -1) != bootNumber()
 
     fun pauseForStop() {
         prefs.edit().putInt(PAUSED_BOOT, bootNumber()).apply()
@@ -86,18 +86,19 @@ internal object ServiceRecovery {
         StartupJournal.record(Event.STOP)
     }
 
-    suspend fun runManual(action: suspend () -> Unit) {
-        manualStarts++
-        recovery?.cancel()
-        clearGuard()
-        BootStartupJob.cancel(application)
+    suspend fun runManual(replaceRunning: Boolean, action: suspend () -> Unit) {
+        // Only an intentional restart needs to disarm the guard around the old binder.
+        if (replaceRunning) {
+            manualStarts++
+            clearGuard()
+        }
         try {
             action()
             prefs.edit().remove(PAUSED_BOOT).apply()
             attempts = 0
             connectedAt = SystemClock.elapsedRealtime()
         } finally {
-            manualStarts--
+            if (replaceRunning) manualStarts--
             updateGuard()
         }
     }
@@ -121,7 +122,7 @@ internal object ServiceRecovery {
             guardArmed = false
             return
         }
-        if (!isEnabled() || !automaticAllowed() || recovery?.isActive == true) return
+        if (!isEnabled() || !automaticAllowed() || manualStarts != 0 || recovery?.isActive == true) return
         if (SystemClock.elapsedRealtime() - connectedAt >= HEALTHY_MS) attempts = 0
 
         recovery = scope.launch {

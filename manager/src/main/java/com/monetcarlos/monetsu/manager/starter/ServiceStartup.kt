@@ -36,7 +36,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.net.ConnectException
+import java.net.SocketTimeoutException
 import javax.net.ssl.SSLProtocolException
 
 internal enum class StartMode(val preference: Int, val uid: Int) {
@@ -91,17 +93,19 @@ internal class StartException(val reason: StartFailure, cause: Exception? = null
 /** Every app-initiated command goes through one lock. Automatic starts never replace a live service. */
 internal object ServiceStartup {
     private const val WIFI_DEBUGGING = "adb_wifi_enabled"
+    private const val CONNECT_ATTEMPTS = 3
+    private const val SERVICE_READY_TIMEOUT_MS = 18_000L
     private val launchLock = Mutex()
     private val exitLine = Regex("monetsu_starter exit with (-?\\d+)")
 
     suspend fun start(
         mode: StartMode,
         source: StartSource,
-        port: Int? = null,
         network: Network? = null,
         allowed: () -> Boolean = { true },
         offline: Boolean = false,
         prepareOnly: Boolean = false,
+        replaceRunning: Boolean = false,
         output: (String) -> Unit = {},
     ): Boolean {
         val atRequest = liveBinder()
@@ -111,20 +115,18 @@ internal object ServiceStartup {
             else -> mode.name
         }}"
         try {
+            if (source == StartSource.MANUAL && launchLock.isLocked) {
+                output(application.getString(R.string.ms_waiting_service))
+            }
             return launchLock.withLock {
                 ensureAllowed(allowed)
                 if (prepareOnly && OfflineAccess.connection.value != null) return@withLock false
                 val before = liveBinder()
-                if (before != null && (offline || source != StartSource.MANUAL ||
-                        (before != atRequest && StartMode.connected() == mode))) return@withLock false
+                val replace = before != null && before == atRequest && replaceRunning &&
+                    !offline && source == StartSource.MANUAL
+                if (before != null && !replace) return@withLock false
 
                 StartupJournal.record(Event.START, origin)
-                val wirelessPort = if (mode == StartMode.WIRELESS && !offline) {
-                    port ?: findWirelessPort(source, network, allowed)
-                } else null
-                ensureAllowed(allowed)
-                // An externally started service may have connected during DNS discovery.
-                if (source != StartSource.MANUAL && liveBinder() != null) return@withLock false
                 withContext(Dispatchers.IO) {
                     when {
                         offline -> {
@@ -133,12 +135,12 @@ internal object ServiceStartup {
                                 throw StartException(StartFailure.OFFLINE_UNAVAILABLE)
                             }
                         }
-                        mode == StartMode.ROOT -> startRoot(output, allowed, source)
-                        else -> startWirelessCommand(requireNotNull(wirelessPort), output, allowed, source, prepareOnly)
+                        mode == StartMode.ROOT -> startRoot(output, allowed, replace)
+                        else -> startWirelessCommand(network, output, allowed, source, prepareOnly, replace)
                     }
                 }
                 if (prepareOnly) {
-                    withTimeoutOrNull(10_000) { OfflineAccess.connection.filterNotNull().first() }
+                    withTimeoutOrNull(SERVICE_READY_TIMEOUT_MS) { OfflineAccess.connection.filterNotNull().first() }
                         ?: throw StartException(StartFailure.SERVICE_TIMEOUT)
                     ensureAllowed(allowed)
                     StartupJournal.record(Event.OFFLINE_READY, origin)
@@ -146,7 +148,9 @@ internal object ServiceStartup {
                 }
                 StartupJournal.record(Event.WAIT_BINDER, origin)
                 output(application.getString(R.string.ms_waiting_service))
-                if (!awaitNewBinder(before, mode)) throw StartException(StartFailure.SERVICE_TIMEOUT)
+                if (!awaitNewBinder(before, mode, acceptAnyMode = !replace)) {
+                    throw StartException(StartFailure.SERVICE_TIMEOUT)
+                }
                 StartupJournal.record(Event.CONNECTED, origin)
                 true
             }
@@ -165,7 +169,7 @@ internal object ServiceStartup {
                         StartException(StartFailure.PAIR_REQUIRED, error)
                     } else StartException(StartFailure.CONNECTION, error)
                 }
-                is java.io.IOException -> StartException(StartFailure.CONNECTION, error)
+                is IOException -> StartException(StartFailure.CONNECTION, error)
                 else -> StartException(StartFailure.UNKNOWN, error)
             }
             val technical = failure.cause?.javaClass?.simpleName?.let { " / $it" }.orEmpty()
@@ -179,12 +183,12 @@ internal object ServiceStartup {
         if (!allowed()) throw CancellationException("Startup disabled")
     }
 
-    private suspend fun startRoot(output: (String) -> Unit, allowed: () -> Boolean, source: StartSource) {
+    private suspend fun startRoot(output: (String) -> Unit, allowed: () -> Boolean, replace: Boolean) {
         if (!Shell.getShell().isRoot) throw StartException(StartFailure.ROOT_DENIED)
         ensureAllowed(allowed)
         val command = buildString {
             append(Starter.internalCommand)
-            if (source != StartSource.MANUAL) append(" --if-stopped")
+            if (!replace) append(" --if-stopped")
             if (MonetSUSettings.getPreferences().getBoolean(MonetSUSettings.ROOT_DROP_TO_SHELL, false)) {
                 append(" --drop-root-to-shell")
             }
@@ -198,40 +202,68 @@ internal object ServiceStartup {
     }
 
     private suspend fun startWirelessCommand(
-        port: Int,
+        network: Network?,
         output: (String) -> Unit,
         allowed: () -> Boolean,
         source: StartSource,
         prepareOnly: Boolean,
+        replace: Boolean,
     ) {
-        if (port !in 1..65535) throw StartException(StartFailure.DISCOVERY_FAILED)
-        output(application.getString(R.string.ms_connecting_port, port))
-        val key = try {
-            AdbKey(PreferenceAdbKeyStore(MonetSUSettings.getPreferences()), "monetsu")
-        } catch (error: Exception) {
-            throw AdbKeyException(error)
+        val key by lazy(LazyThreadSafetyMode.NONE) {
+            try {
+                AdbKey(PreferenceAdbKeyStore(MonetSUSettings.getPreferences()), "monetsu")
+            } catch (error: Exception) {
+                throw AdbKeyException(error)
+            }
+        }
+        // The listener can be advertised before adbd is ready to accept a newly paired client.
+        // Retry only the connection. Once a command is sent, wait for its result.
+        repeat(CONNECT_ATTEMPTS) { attempt ->
+            ensureAllowed(allowed)
+            if (!replace && !prepareOnly && liveBinder() != null) return
+            output(application.getString(R.string.ms_wireless_discovery))
+            val endpoint = findWirelessPort(source, network, allowed)
+            if (endpoint !in 1..65535) throw StartException(StartFailure.DISCOVERY_FAILED)
+            output(application.getString(R.string.ms_connecting_port, endpoint))
+            AdbClient("127.0.0.1", endpoint, key).use { client ->
+                try {
+                    client.connect()
+                } catch (error: IOException) {
+                    if (attempt == CONNECT_ATTEMPTS - 1) throw error
+                    StartupJournal.record(Event.RETRY, "${source.name} / CONNECTION / ${attempt + 2}/$CONNECT_ATTEMPTS")
+                    return@use
+                }
+                PairingStatus.confirm()
+                ensureAllowed(allowed)
+                if (!replace && !prepareOnly && liveBinder() != null) return
+                try {
+                    sendWirelessCommand(client, output, prepareOnly, replace)
+                } catch (_: SocketTimeoutException) {
+                    // A delayed shell reply does not mean the launch failed. Wait for the binder.
+                }
+                return
+            }
+            delay(600L * (attempt + 1))
+        }
+    }
+
+    private fun sendWirelessCommand(client: AdbClient, output: (String) -> Unit, prepareOnly: Boolean, replace: Boolean) {
+        val command = buildString {
+            append(Starter.internalCommand)
+            if (!replace) append(" --if-stopped")
+            if (prepareOnly || (OfflineAccess.isEnabled() && OfflineAccess.connection.value == null)) {
+                append(if (prepareOnly) " --prepare-offline-only=" else " --prepare-offline=")
+                append(UserHandleCompat.myUserId())
+            }
         }
         var exitCode: Int? = null
         val tail = StringBuilder()
-        AdbClient("127.0.0.1", port, key).use { client ->
-            client.connect()
-            PairingStatus.confirm()
-            ensureAllowed(allowed)
-            val command = buildString {
-                append(Starter.internalCommand)
-                if (source != StartSource.MANUAL) append(" --if-stopped")
-                if (prepareOnly || (OfflineAccess.isEnabled() && OfflineAccess.connection.value == null)) {
-                    append(if (prepareOnly) " --prepare-offline-only=" else " --prepare-offline=")
-                    append(UserHandleCompat.myUserId())
-                }
-            }
-            client.shellCommand(command) { bytes ->
-                val text = bytes.toString(Charsets.UTF_8)
-                output(text)
-                tail.append(text)
-                exitLine.find(tail)?.let { exitCode = it.groupValues[1].toIntOrNull() }
-                if (tail.length > 512) tail.delete(0, tail.length - 512)
-            }
+        client.shellCommand(command) { bytes ->
+            val text = bytes.toString(Charsets.UTF_8)
+            output(text)
+            tail.append(text)
+            exitLine.find(tail)?.let { exitCode = it.groupValues[1].toIntOrNull() }
+            if (tail.length > 512) tail.delete(0, tail.length - 512)
         }
         if (exitCode?.let { it != 0 } == true) {
             StartupJournal.record(Event.FAILED, "ADB / exit=$exitCode")
@@ -259,33 +291,49 @@ internal object ServiceStartup {
             }
             MonetSUSettings.getWirelessPort()?.let { return@withContext it }
             StartupJournal.record(Event.DISCOVER, source.name)
-            val found = CompletableDeferred<Int>()
-            val discovery = AdbMdns(application, AdbMdns.TLS_CONNECT) { port ->
-                if (port in 1..65535) found.complete(port)
-            }
-            discovery.discoveryFailed = { code ->
-                StartupJournal.record(Event.FAILED, "${source.name} / mDNS=$code")
-                found.completeExceptionally(StartException(StartFailure.DISCOVERY_FAILED))
-            }
             try {
-                discovery.start(network)
-                withTimeoutOrNull(18_000) { found.await() }
-                    ?: throw StartException(StartFailure.DISCOVERY_TIMEOUT)
-            } finally {
-                discovery.discoveryFailed = null
-                runCatching { discovery.stop() }
+                discoverWirelessPort(source, network, 12_000)
+            } catch (error: StartException) {
+                StartupJournal.record(Event.RETRY, "${source.name} / ${error.reason.name}")
+                delay(500)
+                ensureAllowed(allowed)
+                // OEMs can publish the local record on an interface other than the job's Wi-Fi network.
+                discoverWirelessPort(source, null, 14_000)
             }
         }
 
+    private suspend fun discoverWirelessPort(source: StartSource, network: Network?, timeout: Long): Int {
+        val found = CompletableDeferred<Int>()
+        val discovery = AdbMdns(application, AdbMdns.TLS_CONNECT) { port ->
+            if (port in 1..65535) found.complete(port)
+        }
+        discovery.discoveryFailed = { code ->
+            StartupJournal.record(Event.RETRY, "${source.name} / mDNS=$code")
+            found.completeExceptionally(StartException(StartFailure.DISCOVERY_FAILED))
+        }
+        return try {
+            try {
+                discovery.start(network)
+            } catch (error: RuntimeException) {
+                throw StartException(StartFailure.DISCOVERY_FAILED, error)
+            }
+            withTimeoutOrNull(timeout) { found.await() }
+                ?: throw StartException(StartFailure.DISCOVERY_TIMEOUT)
+        } finally {
+            discovery.discoveryFailed = null
+            runCatching { discovery.stop() }
+        }
+    }
+
     private fun liveBinder(): IBinder? = MonetSU.getBinder()?.takeIf { it.isBinderAlive }
 
-    private suspend fun awaitNewBinder(previous: IBinder?, mode: StartMode): Boolean =
-        withTimeoutOrNull(10_000) {
+    private suspend fun awaitNewBinder(previous: IBinder?, mode: StartMode, acceptAnyMode: Boolean): Boolean =
+        withTimeoutOrNull(SERVICE_READY_TIMEOUT_MS) {
             var connected = false
             while (!connected) {
                 delay(150)
                 val current = liveBinder()
-                connected = current != null && current != previous && StartMode.connected() == mode
+                connected = current != null && current != previous && (acceptAnyMode || StartMode.connected() == mode)
             }
             true
         } ?: false

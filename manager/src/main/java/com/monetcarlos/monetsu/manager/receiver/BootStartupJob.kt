@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import android.os.PersistableBundle
 import androidx.annotation.StringRes
 import com.monetcarlos.monetsu.MonetSU
@@ -21,6 +22,7 @@ import com.monetcarlos.monetsu.manager.starter.ServiceRecovery
 import com.monetcarlos.monetsu.manager.starter.OfflineAccess
 import com.monetcarlos.monetsu.manager.starter.ServiceStartup
 import com.monetcarlos.monetsu.manager.starter.StartException
+import com.monetcarlos.monetsu.manager.starter.StartFailure
 import com.monetcarlos.monetsu.manager.starter.StartMode
 import com.monetcarlos.monetsu.manager.starter.StartSource
 import kotlinx.coroutines.CancellationException
@@ -65,7 +67,8 @@ class BootStartupJob : JobService() {
             } catch (failure: StartException) {
                 val count = MonetSUSettings.getPreferences().getInt(ATTEMPTS, 0) + 1
                 MonetSUSettings.getPreferences().edit().putInt(ATTEMPTS, count).apply()
-                failure.reason.retryable && count < MAX_ATTEMPTS && allowed(bootMode)
+                val waitingForDebugging = mode == StartMode.WIRELESS && failure.reason == StartFailure.DEBUGGING_OFF
+                (failure.reason.retryable || waitingForDebugging) && count < MAX_ATTEMPTS && allowed(bootMode)
             }
             // If Android stopped the job, its callback owns the reschedule decision.
             jobFinished(params, retry)
@@ -142,14 +145,19 @@ class BootStartupJob : JobService() {
                     putString(MODE, mode.name)
                     putString(BOOT_MODE, bootMode.name)
                 })
-                .setBackoffCriteria(20_000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                .setBackoffCriteria(10_000, JobInfo.BACKOFF_POLICY_LINEAR)
             if (mode == StartMode.WIRELESS) {
                 builder.setRequiredNetwork(NetworkRequest.Builder()
                     .addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build())
             }
             val scheduler = context.getSystemService(JobScheduler::class.java)
             try {
-                if (scheduler.schedule(builder.build()) == JobScheduler.RESULT_SUCCESS) {
+                val expedited = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    runCatching {
+                        scheduler.schedule(builder.setExpedited(true).build()) == JobScheduler.RESULT_SUCCESS
+                    }.getOrDefault(false)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setExpedited(false)
+                if (expedited || scheduler.schedule(builder.build()) == JobScheduler.RESULT_SUCCESS) {
                     prefs.edit().putInt(LAST_BOOT, boot).putInt(ATTEMPTS, 0).apply()
                     StartupJournal.record(
                         if (mode == StartMode.WIRELESS) Event.BOOT_WAIT_WIFI else Event.BOOT_QUEUED,

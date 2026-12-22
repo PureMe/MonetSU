@@ -92,6 +92,7 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
     private final MonetSUClientManager clientManager;
     private final MonetSUConfigManager configManager;
     private final int managerAppId;
+    private final AuthorizationDiagnostics authorizationDiagnostics = new AuthorizationDiagnostics();
 
     public MonetSUService() {
         super();
@@ -237,15 +238,23 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
             try {
                 PermissionManagerApis.grantRuntimePermission(MANAGER_APPLICATION_ID,
                         WRITE_SECURE_SETTINGS, UserHandleCompat.getUserId(callingUid));
-            } catch (RemoteException e) {
+            } catch (RemoteException | SecurityException e) {
+                // Some devices deny this optional boot-start permission to the Shell UID.
+                // The manager must still receive its binder and finish attaching.
                 LOGGER.w(e, "grant WRITE_SECURE_SETTINGS");
             }
         }
         try {
             application.bindApplication(reply);
+            if (!isManager) authorizationDiagnostics.connected(clientRecord);
         } catch (Throwable e) {
             LOGGER.w(e, "attachApplication");
         }
+    }
+
+    @Override
+    protected void onPermissionRequested(@NonNull ClientRecord clientRecord) {
+        authorizationDiagnostics.requested(clientRecord);
     }
 
     @Override
@@ -418,6 +427,47 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
     @Override
     public boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
         //LOGGER.d("transact: code=%d, calling uid=%d", code, Binder.getCallingUid());
+        if (code == ServerConstants.BINDER_TRANSACTION_FREEZE_APPS ||
+                code == ServerConstants.BINDER_TRANSACTION_SET_APP_FROZEN) {
+            enforceManagerPermission("manageFrozenApps");
+            data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            int userId = UserHandleCompat.getUserId(Binder.getCallingUid());
+            long identity = Binder.clearCallingIdentity();
+            try {
+                if (code == ServerConstants.BINDER_TRANSACTION_FREEZE_APPS) {
+                    AppFreeze.writeApps(reply, userId);
+                } else {
+                    boolean changed = AppFreeze.change(userId, data.readString(), data.readInt(),
+                            data.readLong(), data.readBoolean(), data.readInt(), data.readInt());
+                    reply.writeNoException();
+                    reply.writeBoolean(changed);
+                }
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Package enablement is unavailable", error);
+            } finally {
+                Binder.restoreCallingIdentity(identity);
+            }
+            return true;
+        }
+        if (code == ServerConstants.BINDER_TRANSACTION_AUTHORIZATION_DIAGNOSTICS) {
+            enforceManagerPermission("getAuthorizationDiagnostics");
+            data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            int uid = data.readInt();
+            String packageName = data.readString();
+            if (!PackageManagerApis.getPackagesForUidNoThrow(uid).contains(packageName)) {
+                reply.writeNoException();
+                reply.writeBoolean(false);
+                return true;
+            }
+            int permissionMask = MonetSUConfigManager.MASK_PERMISSION | ServerConstants.FLAG_SESSION_ALLOWED;
+            AuthorizationDiagnostics.Events events = authorizationDiagnostics.events(uid, packageName);
+            reply.writeNoException();
+            reply.writeBoolean(true);
+            reply.writeInt(getFlagsForUid(uid, permissionMask));
+            reply.writeLong(events.connectedAt());
+            reply.writeLong(events.requestedAt());
+            return true;
+        }
         if (code == ServerConstants.BINDER_TRANSACTION_START_SCENE_ADB ||
                 code == ServerConstants.BINDER_TRANSACTION_START_ADB_APP) {
             enforceManagerPermission("startAdbApp");

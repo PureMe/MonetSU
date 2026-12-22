@@ -148,6 +148,7 @@ abstract class SubpageActivity : LocalizedActivity() {
             overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
             overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
         }
+        hdr.applyPreferences()
         onBackPressedDispatcher.addCallback(this, backMotion)
     }
 

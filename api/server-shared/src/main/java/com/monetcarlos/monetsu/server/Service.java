@@ -272,6 +272,7 @@ public abstract class Service<
 
         ClientRecord clientRecord = clientManager.requireClient(callingUid, callingPid);
 
+        onPermissionRequested(clientRecord);
         if (clientRecord.allowed) {
             clientRecord.dispatchRequestPermissionResult(requestCode, true);
             return;
@@ -285,6 +286,8 @@ public abstract class Service<
 
         showPermissionConfirmation(requestCode, clientRecord, callingUid, callingPid, userId);
     }
+
+    protected void onPermissionRequested(@NonNull ClientRecord clientRecord) {}
 
     public abstract void showPermissionConfirmation(
             int requestCode, @NonNull ClientRecord clientRecord, int callingUid, int callingPid, int userId);

@@ -72,6 +72,7 @@ fun LiquidBottomTabs(
     backdrop: Backdrop,
     tabsCount: Int,
     modifier: Modifier = Modifier,
+    showSelection: Boolean = true,
     content: @Composable RowScope.(selection: () -> Float, reflection: Boolean, lensBlend: () -> Float) -> Unit
 ) {
     val darkGlass = isSystemInDarkTheme()
@@ -240,14 +241,16 @@ fun LiquidBottomTabs(
             )
 
             // The dock underneath already blurs and refracts the backdrop.
-            Box(Modifier.then(selectionPosition).drawBehind {
-                val strength = 1f - lensBlend()
-                if (strength > 0f) {
-                    val tint = if (darkGlass) Color.White else Color.Black
-                    val opacity = if (darkGlass || hdr?.canDraw == true) .10f else .074f
-                    drawCapsuleSurface(tint.copy(alpha = opacity * strength))
-                }
-            })
+            if (showSelection) {
+                Box(Modifier.then(selectionPosition).drawBehind {
+                    val strength = 1f - lensBlend()
+                    if (strength > 0f) {
+                        val tint = if (darkGlass) Color.White else Color.Black
+                        val opacity = if (darkGlass || hdr?.canDraw == true) .10f else .074f
+                        drawCapsuleSurface(tint.copy(alpha = opacity * strength))
+                    }
+                })
+            }
             Row(
                 Modifier.height(LiquidBottomTabsHeight).fillMaxWidth().padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -255,7 +258,7 @@ fun LiquidBottomTabs(
                 content(readSelectionPosition, false, ::lensBlend)
             }
 
-            if (showingLens) {
+            if (showingLens && showSelection) {
                 // The lens samples the enlarged accent-colored glyphs, not the visible tab row.
                 // This keeps the colored portion inside the moving lens as it crosses each icon.
                 CompositionLocalProvider(LocalLiquidBottomTabScale provides { lerp(1f, 1.2f, dockPressProgress()) }) {
