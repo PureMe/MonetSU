@@ -1,10 +1,16 @@
 package com.monetcarlos.monetsu.manager
 
 import android.app.LocaleManager
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.LocaleList
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 
 internal enum class AppLanguage(val tag: String, private val nativeName: String = "") {
@@ -12,6 +18,7 @@ internal enum class AppLanguage(val tag: String, private val nativeName: String 
     CHINESE_SIMPLIFIED("zh-Hans", "简体中文"),
     ENGLISH("en", "English"),
     CHINESE_TRADITIONAL("zh-Hant", "繁體中文"),
+    TIBETAN("bo", "བོད་སྐད།"),
     TURKISH("tr", "Türkçe"),
     ARABIC("ar", "العربية"),
     INDONESIAN("id", "Bahasa Indonesia"),
@@ -66,5 +73,15 @@ internal enum class AppLanguage(val tag: String, private val nativeName: String 
 open class LocalizedActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.localizedContext(newBase))
+    }
+
+    protected fun openWebLink(uri: Uri, label: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: ActivityNotFoundException) {
+            getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText(label, uri.toString()))
+            Toast.makeText(this, R.string.ms_copied_link, Toast.LENGTH_SHORT).show()
+        }
     }
 }

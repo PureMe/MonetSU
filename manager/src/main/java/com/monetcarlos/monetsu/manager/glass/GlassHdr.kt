@@ -78,7 +78,7 @@ class GlassHdr(private val activity: Activity) {
         darkMode.value = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         val optionsEnabled = !darkMode.value &&
-            preferences.getBoolean(MonetSUSettings.HDR_OPTION_BACKGROUNDS, false)
+            preferences.getBoolean(MonetSUSettings.HDR_OPTION_BACKGROUNDS, MonetSUSettings.DEFAULT_HDR_OPTION_BACKGROUNDS)
         glassOn.value = glassEnabled
         if (optionOn.value != optionsEnabled) {
             optionOn.value = optionsEnabled
@@ -127,15 +127,18 @@ class GlassHdr(private val activity: Activity) {
 internal fun Modifier.hdrGlassHighlight(
     hdr: GlassHdr?,
     intensity: Float = 1f,
-    dragProgress: (() -> Float)? = null
+    foreground: Boolean = false,
+    dragProgress: (() -> Float)? = null,
 ): Modifier {
     if (hdr == null || Build.VERSION.SDK_INT < 34) return this
     return drawWithCache {
         if (!hdr.canDraw || size.minDimension <= 3.dp.toPx()) return@drawWithCache onDrawBehind {}
         val glint = glassGlint(dragProgress != null).asImageBitmap()
-        onDrawBehind {
+        onDrawWithContent {
+            if (foreground) drawContent()
             val alpha = dragProgress?.invoke()?.coerceIn(0f, 1f) ?: 1f
             if (alpha > 0f) drawImage(glint, alpha = alpha * intensity * hdr.glintOpacity)
+            if (!foreground) drawContent()
         }
     }
 }

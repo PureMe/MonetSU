@@ -77,6 +77,8 @@ internal object StartupJournal {
         detail.split(" / ").joinToString(" · ") { item ->
             when (item) {
                 "MANUAL" -> context.getString(R.string.ms_diag_manual)
+                "INTENT" -> context.getString(R.string.ms_automation)
+                "USB_DEBUGGING_PERMISSION" -> context.getString(R.string.ms_usb_debugging_denied)
                 "BOOT" -> context.getString(R.string.ms_autostart)
                 "RECOVERY" -> context.getString(R.string.ms_recovery)
                 "WIRELESS" -> context.getString(R.string.ms_wireless_debugging)

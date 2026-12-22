@@ -72,7 +72,7 @@ public enum IndependentAdbApp {
                 return Result.UNSUPPORTED;
             }
             return switch (this) {
-                case SCENE -> SceneAdbStarter.start(info.applicationInfo);
+                case SCENE -> SceneAdbStarter.start(info);
                 case BREVENT -> BreventAdbStarter.start(info.applicationInfo);
             };
         } catch (InterruptedException e) {

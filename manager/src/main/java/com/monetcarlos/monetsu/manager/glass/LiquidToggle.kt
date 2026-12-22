@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -47,13 +46,17 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.abs
+
+private const val EDGE_TRAVEL = .22f
 
 @Composable
 fun LiquidToggle(
     selected: () -> Boolean,
     onSelect: (Boolean) -> Unit,
     backdrop: Backdrop,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    optimistic: Boolean = true,
 ) {
     val isLightTheme = !isSystemInDarkTheme()
     val accentColor =
@@ -69,33 +72,40 @@ fun LiquidToggle(
     val animationScope = rememberCoroutineScope()
     var didDrag by remember { mutableStateOf(false) }
     var fraction by remember { mutableFloatStateOf(if (selected()) 1f else 0f) }
-    val dampedDragAnimation = remember(animationScope) {
+    var dragFraction by remember { mutableFloatStateOf(fraction) }
+    val dampedDragAnimation = remember(animationScope, dragWidth, isLtr, optimistic) {
         DampedDragAnimation(
             animationScope = animationScope,
             initialValue = fraction,
-            valueRange = 0f..1f,
+            valueRange = -EDGE_TRAVEL..(1f + EDGE_TRAVEL),
             visibilityThreshold = 0.001f,
             initialScale = 1f,
             pressedScale = 1.5f,
-            onDragStarted = {},
+            onDragStarted = {
+                didDrag = false
+                dragFraction = value.coerceIn(0f, 1f)
+            },
             onDragStopped = {
-                if (didDrag) {
-                    fraction = if (targetValue >= 0.5f) 1f else 0f
-                    onSelect(fraction == 1f)
-                    didDrag = false
-                } else {
-                    fraction = if (selected()) 0f else 1f
-                    onSelect(fraction == 1f)
-                }
+                val target = if (didDrag) dragFraction >= .5f else !selected()
+                val visibleSelection = if (optimistic) target else selected()
+                fraction = if (visibleSelection) 1f else 0f
+                didDrag = false
+                onSelect(target)
+            },
+            onDragCancelled = {
+                didDrag = false
+                fraction = if (selected()) 1f else 0f
             },
             onDrag = { _, dragAmount ->
                 if (!didDrag) {
                     didDrag = dragAmount.x != 0f
                 }
-                val delta = dragAmount.x / dragWidth
-                fraction =
-                    if (isLtr) (fraction + delta).fastCoerceIn(0f, 1f)
-                    else (fraction - delta).fastCoerceIn(0f, 1f)
+                val delta = (if (isLtr) dragAmount.x else -dragAmount.x) / dragWidth
+                dragFraction = (dragFraction + delta).coerceIn(-1f, 2f)
+                val endpoint = dragFraction.coerceIn(0f, 1f)
+                val excess = dragFraction - endpoint
+                // Keep the state within the track while allowing the lens to yield at each end.
+                fraction = endpoint + EDGE_TRAVEL * excess / (EDGE_TRAVEL + abs(excess))
             }
         )
     }
@@ -127,8 +137,8 @@ fun LiquidToggle(
             Modifier
                 .layerBackdrop(trackBackdrop)
                 .drawBehind {
-                    val fraction = dampedDragAnimation.value
-                    drawCapsuleSurface(lerp(trackColor, accentColor, fraction))
+                    val progress = dampedDragAnimation.value.coerceIn(0f, 1f)
+                    drawCapsuleSurface(lerp(trackColor, accentColor, progress))
                 }
                 .size(64f.dp, 28f.dp)
         )
@@ -136,9 +146,7 @@ fun LiquidToggle(
         Box(
             Modifier
                 .graphicsLayer {
-                    val padding = 2f.dp.toPx()
-                    val expansion = size.width * (horizontalScale() - 1f) / 2f
-                    val travel = lerp(padding + expansion, padding + dragWidth - expansion, dampedDragAnimation.value)
+                    val travel = 2.dp.toPx() + dragWidth * dampedDragAnimation.value
                     translationX = if (isLtr) travel else -travel
                 }
                 .semantics {

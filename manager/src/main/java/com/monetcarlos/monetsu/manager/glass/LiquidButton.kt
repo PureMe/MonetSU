@@ -49,17 +49,20 @@ internal fun LiquidIconButton(
     darkGlass: Boolean,
     onClick: () -> Unit,
     hdrIntensity: Float = 1f,
+    hdrForeground: Boolean = false,
     icon: @Composable () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val highlight = remember(scope) { InteractiveHighlight(scope) }
     val glassShadow = remember(darkGlass) { regularGlassShadow(darkGlass) }
+    val hdr = Modifier.hdrGlassHighlight(LocalGlassHdr.current, intensity = hdrIntensity, foreground = hdrForeground)
     Box(
         Modifier.size(48.dp)
             .semantics { contentDescription = label }
             .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick)
             .then(highlight.gestureModifier)
             .padding(2.dp)
+            .then(if (hdrForeground) hdr else Modifier)
             .regularGlassControl(
                 backdrop = backdrop,
                 darkGlass = darkGlass,
@@ -76,7 +79,7 @@ internal fun LiquidIconButton(
                     scaleY = 1f + lift / height
                 }
             )
-            .hdrGlassHighlight(LocalGlassHdr.current, intensity = hdrIntensity)
+            .then(if (hdrForeground) Modifier else hdr)
             .then(if (darkGlass) highlight.modifier else highlight.lightModifier),
         contentAlignment = Alignment.Center
     ) { icon() }

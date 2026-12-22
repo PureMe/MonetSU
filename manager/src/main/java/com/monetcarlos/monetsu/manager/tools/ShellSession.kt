@@ -23,7 +23,7 @@ import java.io.IOException
 internal const val SHELL_UID = 2000
 
 internal class ShellSession(private val scope: CoroutineScope) {
-    data class Result(val output: String, val exitCode: Int?, val truncated: Boolean)
+    data class Result(val output: String, val exitCode: Int?, val truncated: Boolean, val completed: Boolean = exitCode != null)
 
     var active by mutableStateOf(false)
         private set
@@ -37,14 +37,19 @@ internal class ShellSession(private val scope: CoroutineScope) {
 
     fun start(command: String): Boolean {
         val binder = MonetSU.getBinder() ?: return false
-        if (active || command.isBlank()) return false
+        if (command.isBlank()) return false
+        return start { runShell(IShizukuService.Stub.asInterface(binder), command) }
+    }
+
+    fun start(execute: suspend () -> Result): Boolean {
+        if (active) return false
         active = true
         result = null
         failed = false
         stopped = false
         job = scope.launch {
             try {
-                result = runShell(IShizukuService.Stub.asInterface(binder), command)
+                result = execute()
             } catch (cancelled: CancellationException) {
                 stopped = true
                 throw cancelled
@@ -71,9 +76,10 @@ internal class ShellSession(private val scope: CoroutineScope) {
 private const val MAX_OUTPUT = 64 * 1024
 private const val EXECUTION_LIMIT_MS = 60_000L
 
-private suspend fun runShell(service: IShizukuService, command: String): ShellSession.Result =
+internal suspend fun runShell(service: IShizukuService, command: String, allowRoot: Boolean = false): ShellSession.Result =
     withContext(Dispatchers.IO) {
-        check(service.uid == SHELL_UID)
+        val uid = service.uid
+        check(uid == SHELL_UID || allowRoot && uid == 0)
         val process = service.newProcess(
             arrayOf(
                 "/system/bin/setsid", "/system/bin/sh", "-c",

@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -33,10 +35,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 internal class ToolsPanels(private val context: Context, private val scope: CoroutineScope) {
+    private enum class TerminalMode(val label: String) { SHELL("Shell"), ADB("ADB") }
+
     private val terminal = ShellSession(scope)
     private val moduleProcess = ShellSession(scope)
     private val store = AdbModuleStore(context)
-    private var command by mutableStateOf("")
+    private var terminalMode by mutableStateOf(TerminalMode.SHELL)
+    private val commands = mutableStateMapOf<TerminalMode, String>()
     private var modules by mutableStateOf(emptyList<AdbModuleStore.Module>())
     private var moduleId by mutableStateOf<String?>(null)
     private var busy by mutableStateOf(false)
@@ -48,26 +53,41 @@ internal class ToolsPanels(private val context: Context, private val scope: Coro
 
     @Composable
     fun Terminal(shellAvailable: Boolean) {
+        val adb = terminalMode == TerminalMode.ADB
+        val command = commands[terminalMode].orEmpty()
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!shellAvailable) Label(stringResource(R.string.ms_tools_need_adb), 14, muted())
+            SegmentedOptions(TerminalMode.entries, terminalMode, { it.label }) {
+                if (!terminal.active) {
+                    terminalMode = it
+                    terminal.clear()
+                }
+            }
+            if (adb) Label(stringResource(R.string.ms_tools_local_adb_hint), 14, muted())
+            else if (!shellAvailable) Label(stringResource(R.string.ms_tools_need_adb), 14, muted())
             Block {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Label(stringResource(R.string.ms_tools_command), 16, weight = FontWeight.SemiBold)
                     BasicTextField(
                         value = command,
-                        onValueChange = { command = it.take(8192) },
+                        onValueChange = { commands[terminalMode] = it.take(8192) },
                         modifier = Modifier.fillMaxWidth().background(canvasColor(), RoundedCornerShape(13.dp)).padding(12.dp),
                         textStyle = TextStyle(color = ink(), fontSize = 15.sp, fontFamily = FontFamily.Monospace),
                         cursorBrush = SolidColor(accent()),
                         minLines = 2,
                         maxLines = 5,
                     )
-                    FilterOptions(listOf("id", "dumpsys battery"), command, { it }) { command = it }
+                    val examples = if (adb) listOf("adb devices", "adb get-state", "adb shell id")
+                        else listOf("id", "dumpsys battery")
+                    FilterOptions(examples, command, { it }) { commands[terminalMode] = it }
                     if (terminal.active) {
                         Action(stringResource(R.string.ms_stop), Modifier.fillMaxWidth(), danger = true, click = terminal::stop)
-                    } else if (shellAvailable && command.isNotBlank()) {
+                    } else if ((adb || shellAvailable) && command.isNotBlank()) {
                         Action(stringResource(R.string.ms_tools_run), Modifier.fillMaxWidth(), primary = true) {
-                            if (!terminal.start(command)) showMessage(R.string.ms_tools_need_adb)
+                            if (adb) {
+                                val parsed = LocalAdbCommand.parse(command)
+                                if (parsed == null) showMessage(R.string.ms_tools_local_adb_hint)
+                                else terminal.start { parsed.execute() }
+                            } else if (!terminal.start(command)) showMessage(R.string.ms_tools_need_adb)
                         }
                     }
                 }
@@ -76,14 +96,47 @@ internal class ToolsPanels(private val context: Context, private val scope: Coro
         }
     }
 
-    fun LazyListScope.Modules(shellAvailable: Boolean, openPicker: () -> Unit) {
+    fun LazyListScope.Modules(shellAvailable: Boolean, serviceRunning: Boolean, openPicker: () -> Unit) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!shellAvailable) Label(stringResource(R.string.ms_tools_need_adb), 14, muted())
-                if (!busy) {
-                    Action(stringResource(R.string.ms_tools_import_zip), Modifier.fillMaxWidth(), primary = true, click = openPicker)
+            Block {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Image(
+                        painterResource(R.drawable.ic_launcher),
+                        contentDescription = null,
+                        modifier = Modifier.size(36.dp),
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val title = when {
+                            shellAvailable -> R.string.ms_tools_module_ready
+                            serviceRunning -> R.string.ms_tools_module_waiting_adb
+                            else -> R.string.ms_stopped
+                        }
+                        Label(stringResource(title), 17, weight = FontWeight.SemiBold)
+                        Label(stringResource(R.string.ms_tools_module_count, modules.size), 14, muted())
+                        if (!shellAvailable) Label(stringResource(R.string.ms_tools_need_adb), 13, muted())
+                    }
                 }
-                if (modules.isEmpty()) Label(stringResource(R.string.ms_tools_modules_hint), 14, muted())
+            }
+        }
+        item {
+            if (modules.isEmpty()) {
+                Block {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Label(stringResource(R.string.ms_tools_modules_empty), 17, weight = FontWeight.SemiBold)
+                        Label(stringResource(R.string.ms_tools_modules_hint), 14, muted())
+                        if (!busy) {
+                            Action(stringResource(R.string.ms_tools_import_zip), Modifier.fillMaxWidth(),
+                                primary = true, click = openPicker)
+                        }
+                    }
+                }
+            } else if (!busy) {
+                Action(stringResource(R.string.ms_tools_import_zip), Modifier.fillMaxWidth(),
+                    primary = true, click = openPicker)
             }
         }
         items(modules, key = { it.id }) { module ->
@@ -231,8 +284,12 @@ internal class ToolsPanels(private val context: Context, private val scope: Coro
                     else -> session.result?.let { result ->
                         if (result.output.isNotEmpty()) ConsoleText(result.output, 240)
                         val code = result.exitCode
-                        Label(if (code == null) stringResource(R.string.ms_tools_timeout)
-                            else stringResource(R.string.ms_tools_exit, code), 13, muted())
+                        val status = when {
+                            code != null -> stringResource(R.string.ms_tools_exit, code)
+                            result.completed -> stringResource(R.string.ms_tools_completed)
+                            else -> stringResource(R.string.ms_tools_timeout)
+                        }
+                        Label(status, 13, muted())
                         if (result.truncated) Label(stringResource(R.string.ms_tools_truncated), 13, muted())
                         if (result.output.isNotEmpty()) {
                             Action(stringResource(R.string.ms_tools_copy), Modifier.fillMaxWidth()) {
@@ -269,7 +326,7 @@ private fun ConsoleText(value: String, height: Int) {
 private fun ModuleDialog(title: String, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = dismiss) {
         val entrance = rememberDialogEntrance()
-        Block(Modifier.dialogEntrance(entrance)) {
+        GlassDialogPanel(Modifier.dialogEntrance(entrance)) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

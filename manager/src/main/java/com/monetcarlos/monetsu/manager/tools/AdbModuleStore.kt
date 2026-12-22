@@ -9,6 +9,7 @@ import java.io.File
 import java.io.InputStream
 import java.util.Properties
 import java.util.zip.ZipFile
+import java.nio.file.Files
 
 internal class AdbModuleStore(private val context: Context) {
     data class Module(
@@ -77,6 +78,32 @@ internal class AdbModuleStore(private val context: Context) {
     }
 
     suspend fun uninstall(module: Module): Boolean = withContext(Dispatchers.IO) { file(module.id).delete() }
+
+    fun archives(): List<File> = directory.listFiles { file -> file.isFile && file.extension == "zip" }
+        .orEmpty().sortedBy { it.name }
+
+    fun stageArchive(from: InputStream, name: String): Pair<File, File> {
+        val staged = File.createTempFile("restore-", ".tmp", directory)
+        try {
+            staged.outputStream().use { from.copyBoundedTo(it, MAX_ARCHIVE_BYTES.toLong()) }
+            val module = ZipFile(staged).use { zip ->
+                metadata(zip).also { it.entry?.let { path -> zip.readText(path, MAX_SCRIPT_BYTES) } }
+            }
+            val destination = file(module.id)
+            require(destination.name == name)
+            return staged to destination
+        } catch (error: Exception) {
+            staged.delete()
+            throw error
+        }
+    }
+
+    fun restoreArchive(staged: File, destination: File): Boolean = try {
+        Files.move(staged.toPath(), destination.toPath())
+        true
+    } catch (_: java.nio.file.FileAlreadyExistsException) {
+        false
+    }
 
     private fun file(id: String): File {
         require(validId.matches(id))

@@ -15,6 +15,9 @@ public class MonetSUConfig {
     @SerializedName("version")
     public int version = LATEST_VERSION;
 
+    @SerializedName("allowlist_only")
+    public boolean allowlistOnly;
+
     @SerializedName("packages")
     public List<PackageEntry> packages = new ArrayList<>();
 

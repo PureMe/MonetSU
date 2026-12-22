@@ -3,11 +3,13 @@ package com.monetcarlos.monetsu.manager.adb
 
 import android.app.NotificationManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -17,7 +19,6 @@ import com.monetcarlos.monetsu.manager.*
 
 class AdbPairingTutorialActivity : SubpageActivity() {
     private var ready by mutableStateOf(false)
-
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,9 +47,6 @@ class AdbPairingTutorialActivity : SubpageActivity() {
                                 else -> R.string.ms_pair_ready
                             }
                             Label(stringResource(title), 19, weight = FontWeight.SemiBold)
-                            Label(stringResource(R.string.ms_pair_step_wifi))
-                            Label(stringResource(R.string.ms_pair_step_code))
-                            Label(stringResource(R.string.ms_pair_step_submit))
                             Action(stringResource(R.string.ms_open_developer),Modifier.fillMaxWidth(),true) {
                                 runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
                                     .putExtra(":settings:fragment_args_key","toggle_adb_wireless")) }
@@ -60,8 +58,35 @@ class AdbPairingTutorialActivity : SubpageActivity() {
                         }
                     }
                 }
+                Block {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                        Label(stringResource(R.string.ms_pair_guide), 19, weight = FontWeight.SemiBold)
+                        val steps = listOf(
+                            R.string.ms_pair_step_developer, R.string.ms_pair_step_wifi,
+                            R.string.ms_pair_step_code, R.string.ms_pair_step_submit,
+                        )
+                        steps.forEachIndexed { index, step ->
+                            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Label((index + 1).toString(), 15, accent(), FontWeight.SemiBold)
+                                Label(stringResource(step), 15, modifier = Modifier.weight(1f))
+                            }
+                        }
+                        val linkLabel = stringResource(R.string.ms_pair_reference)
+                        Action(linkLabel, Modifier.fillMaxWidth()) { openWebLink(referenceUri(), linkLabel) }
+                    }
+                }
             }
         }
+    }
+
+    private fun referenceUri(): Uri {
+        val locale = resources.configuration.locales[0]
+        val section = when {
+            locale.language != "zh" -> ""
+            locale.script == "Hant" || locale.country in listOf("TW", "HK", "MO") -> "zh-hant/"
+            else -> "zh-hans/"
+        }
+        return Uri.parse("https://shizuku.rikka.app/${section}guide/setup/")
     }
     private fun search() {
         val started = runCatching { startForegroundService(AdbPairingService.startIntent(this)) != null }.getOrDefault(false)

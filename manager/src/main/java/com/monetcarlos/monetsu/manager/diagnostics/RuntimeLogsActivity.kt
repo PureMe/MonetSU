@@ -2,15 +2,22 @@ package com.monetcarlos.monetsu.manager.diagnostics
 
 import android.os.Bundle
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -43,19 +50,26 @@ class RuntimeLogsActivity : LogExportActivity() {
         filter = Diagnostics.filter()
         retention = Diagnostics.retention()
         showSubpage {
-            ScrollViewport { top, bottom ->
+            ScrollViewport(
+                header = {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        PageBackButton(::returnToParent)
+                        Label(stringResource(R.string.ms_log_title), 30, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        RefreshIconButton { lifecycleScope.launch { refreshLogs() } }
+                    }
+                },
+            ) { top, bottom ->
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 18.dp, top = top + 18.dp, end = 18.dp, bottom = bottom),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item {
-                        PageBackButton(::returnToParent)
-                        Spacer(Modifier.height(12.dp))
-                        Label(stringResource(R.string.ms_live_log), 30, weight = FontWeight.Bold)
-                    }
-                    item {
-                        FilterOptions(LogFilter.entries, filter, { stringResource(it.label) }) {
+                        SegmentedOptions(LogFilter.entries, filter, { stringResource(it.label) }) {
                             filter = it
                             Diagnostics.setFilter(it)
                         }
@@ -63,7 +77,7 @@ class RuntimeLogsActivity : LogExportActivity() {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Label(stringResource(R.string.ms_log_retention), 15, muted())
-                            FilterOptions(LogRetention.entries, retention, { stringResource(it.label) }) {
+                            SegmentedOptions(LogRetention.entries, retention, { stringResource(it.label) }) {
                                 Diagnostics.setRetention(it)
                                 retention = it
                                 startupLog = StartupJournal.snapshot(this@RuntimeLogsActivity)
@@ -94,16 +108,18 @@ class RuntimeLogsActivity : LogExportActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (Diagnostics.isLoggingEnabled()) {
-                    logAccess.withLock {
-                        serviceLog = withContext(Dispatchers.IO) { Diagnostics.readServiceLog() }
-                        startupLog = StartupJournal.snapshot(this@RuntimeLogsActivity)
-                        localLog = RuntimeLog.snapshot()
-                    }
+                    refreshLogs()
                     delay(1000)
                 }
                 finish()
             }
         }
+    }
+
+    private suspend fun refreshLogs() = logAccess.withLock {
+        serviceLog = withContext(Dispatchers.IO) { Diagnostics.readServiceLog() }
+        startupLog = StartupJournal.snapshot(this@RuntimeLogsActivity)
+        localLog = RuntimeLog.snapshot()
     }
 
     private fun exportSnapshot() {
@@ -165,7 +181,11 @@ class RuntimeLogsActivity : LogExportActivity() {
             }
         }
         items(lines.asReversed()) { entry ->
-            Block { Label(entry.line, 13, modifier = Modifier.padding(12.dp)) }
+            BasicText(
+                entry.line,
+                modifier = Modifier.fillMaxWidth().background(colorResource(R.color.soft), optionShape).padding(14.dp),
+                style = TextStyle(color = ink(), fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 18.sp),
+            )
         }
     }
 }

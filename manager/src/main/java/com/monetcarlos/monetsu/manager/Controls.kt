@@ -1,6 +1,15 @@
 package com.monetcarlos.monetsu.manager
 
+import android.content.pm.ApplicationInfo
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -10,7 +19,12 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
@@ -22,8 +36,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.*
+import com.kyant.shapes.RoundedRectangle
 import com.monetcarlos.monetsu.manager.glass.*
+import com.monetcarlos.monetsu.manager.utils.AppIconCache
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable internal fun ink() = colorResource(R.color.ink)
 @Composable internal fun muted() = colorResource(R.color.muted)
@@ -31,11 +49,50 @@ import kotlin.math.abs
 @Composable internal fun paper() = colorResource(R.color.surface)
 @Composable internal fun canvasColor() = colorResource(R.color.page)
 internal val cardShape = RoundedCornerShape(24.dp)
+internal val optionShape = RoundedRectangle(14.dp)
+private val dialogGroupShape = RoundedRectangle(20.dp)
+private val dialogInputShape = RoundedRectangle(12.dp)
+private val LocalDialogGroup = staticCompositionLocalOf { false }
+
+@Composable
+internal fun Modifier.dialogInputSurface(): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val fill = colorResource(R.color.soft)
+    val outline = if (focused) accent().copy(alpha = .72f) else ink().copy(alpha = .16f)
+    return onFocusChanged { focused = it.isFocused }
+        .background(fill, dialogInputShape)
+        .border(if (focused) 1.dp else .75.dp, outline, dialogInputShape)
+}
 
 @Composable internal fun Label(value: String, size: Int = 16, color: Color = ink(),
     weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, lines: Int = Int.MAX_VALUE) =
     BasicText(value, modifier, style = TextStyle(color = color, fontSize = size.sp, lineHeight = (size * 1.36f).sp,
         fontWeight = weight), maxLines = lines, overflow = TextOverflow.Ellipsis)
+
+@Composable
+internal fun AppListProgress(modifier: Modifier = Modifier, @StringRes message: Int = R.string.ms_loading_apps) {
+    val color = accent()
+    val rotation by rememberInfiniteTransition(label = "App list progress").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 900, easing = LinearEasing)),
+        label = "Arc rotation",
+    )
+    Row(
+        modifier.padding(vertical = 4.dp).semantics(mergeDescendants = true) {
+            progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Canvas(Modifier.size(18.dp).padding(2.dp)) {
+            val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(color.copy(alpha = .16f), style = stroke)
+            drawArc(color, startAngle = rotation - 90f, sweepAngle = 100f, useCenter = false, style = stroke)
+        }
+        Label(stringResource(message), 14, muted())
+    }
+}
 
 @Composable internal fun Glyph(name: String, color: Color = ink(), side: Int = 23) {
     val context = LocalContext.current
@@ -52,15 +109,54 @@ internal val cardShape = RoundedCornerShape(24.dp)
         RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { Glyph(icon,Color.White,21) }
 }
 
-@Composable internal fun Block(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth().clip(cardShape).background(paper()).hdrOptionFill(LocalGlassHdr.current),
-        content = content,
-    )
+@Composable
+internal fun AppRowIcon(app: ApplicationInfo, placeholderColor: Color) {
+    val context = LocalContext.current.applicationContext
+    val icon by produceState<ImageBitmap?>(null, app.uid, app.packageName, app.sourceDir) {
+        value = withContext(AppIconCache.dispatcher()) {
+            runCatching {
+                AppIconCache.getOrLoadBitmap(context, app, app.uid / 100000, 120)?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+        val bitmap = icon
+        if (bitmap != null) {
+            Image(bitmap, contentDescription = null, modifier = Modifier.fillMaxSize())
+        } else {
+            Tile("app_grid", placeholderColor)
+        }
+    }
 }
 
-@Composable internal fun Rule() = Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(.6.dp)
-    .background(colorResource(R.color.divider)))
+@Composable internal fun Block(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val inDialog = LocalDialogContent.current
+    val shape = if (inDialog) dialogGroupShape else cardShape
+    val background = if (inDialog) colorResource(R.color.soft) else paper()
+    val outline = if (inDialog) {
+        Modifier.drawWithContent {
+            drawContent()
+            drawGlassEdge(shape)
+        }
+    } else Modifier
+    Column(
+        modifier.fillMaxWidth().clip(shape).background(background)
+            .hdrOptionFill(LocalGlassHdr.current).then(outline),
+    ) {
+        if (inDialog) {
+            CompositionLocalProvider(LocalDialogGroup provides true) { content() }
+        } else {
+            content()
+        }
+    }
+}
+
+@Composable internal fun Rule() {
+    val inDialog = LocalDialogContent.current
+    val color = if (inDialog) ink().copy(alpha = .14f) else colorResource(R.color.divider)
+    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(if (inDialog) .8.dp else .6.dp)
+        .background(color))
+}
 
 @Composable
 internal fun <T> FilterOptions(
@@ -95,35 +191,81 @@ internal fun <T> SegmentedOptions(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) {
-    val segmentShape = RoundedCornerShape(13.dp)
-    Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min)
-            .background(paper(), RoundedCornerShape(16.dp))
-            .padding(3.dp)
+    if (options.isEmpty()) return
+    val dark = isSystemInDarkTheme()
+    val track = lerp(canvasColor(), ink(), if (dark) .10f else .08f)
+    val thumb = if (dark) lerp(colorResource(R.color.soft), ink(), .13f) else paper()
+    val index = options.indexOf(selection)
+    val movingThumb = remember(options) { Animatable(index.coerceAtLeast(0).toFloat()) }
+    var dragPosition by remember(options) { mutableStateOf<Float?>(null) }
+    var dragFinished by remember(options) { mutableIntStateOf(0) }
+    val selectedIndex by rememberUpdatedState(index)
+    val select by rememberUpdatedState(onSelect)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    LaunchedEffect(movingThumb, index, dragFinished) {
+        dragPosition?.let { movingThumb.snapTo(it) }
+        dragPosition = null
+        movingThumb.animateTo(index.coerceAtLeast(0).toFloat(), tween(durationMillis = 240))
+    }
+    BoxWithConstraints(
+        Modifier.fillMaxWidth()
+            .background(track, GlassCapsule)
+            .padding(4.dp)
             .selectableGroup()
+            .pointerInput(options, rtl) {
+                fun moveThumb(x: Float) {
+                    val segmentWidth = size.width.toFloat() / options.size
+                    val distance = if (rtl) size.width - x else x
+                    dragPosition = (distance / segmentWidth - .5f).coerceIn(0f, options.lastIndex.toFloat())
+                }
+                detectHorizontalDragGestures(
+                    onDragStart = { moveThumb(it.x) },
+                    onDragCancel = { dragFinished++ },
+                    onDragEnd = {
+                        val target = dragPosition?.roundToInt()
+                        if (target != null && target != selectedIndex) select(options[target])
+                        dragFinished++
+                    },
+                ) { change, _ -> moveThumb(change.position.x) }
+            }
     ) {
-        options.forEach { option ->
-            val selected = option == selection
-            Box(
-                Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp)
-                    .clip(segmentShape)
-                    .background(if (selected) accent().copy(alpha = .13f) else Color.Transparent)
-                    .selectable(selected, role = Role.RadioButton) { onSelect(option) }
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    label(option),
-                    style = TextStyle(
-                        color = if (selected) accent() else muted(),
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+        if (index >= 0 || dragPosition != null) {
+            val segmentWidth = maxWidth / options.size
+            Box(Modifier.matchParentSize()) {
+                Box(
+                    Modifier.offset {
+                        IntOffset((segmentWidth.toPx() * (dragPosition ?: movingThumb.value)).roundToInt(), 0)
+                    }
+                        .width(segmentWidth).fillMaxHeight()
+                        .shadow(3.dp, GlassCapsule, clip = false)
+                        .background(thumb, GlassCapsule)
                 )
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            options.forEachIndexed { optionIndex, option ->
+                val selected = optionIndex == index
+                val highlighted = (dragPosition?.roundToInt() ?: index) == optionIndex
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp)
+                        .clip(GlassCapsule)
+                        .selectable(selected, role = Role.RadioButton) { onSelect(option) }
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        label(option),
+                        style = TextStyle(
+                            color = if (highlighted) accent() else ink(),
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                        ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -169,7 +311,7 @@ internal fun <T> ChoiceOptions(
             val isSelected = option == selected
             Row(
                 modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(optionShape)
                     .selectable(isSelected, role = Role.RadioButton) { onSelect(option) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -185,16 +327,21 @@ internal fun <T> ChoiceOptions(
 internal fun Line(
     title: String,
     detail: String = "",
+    leading: (@Composable () -> Unit)? = null,
+    value: String? = null,
     click: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = click).padding(horizontal = 16.dp, vertical = 15.dp),
+        Modifier.fillMaxWidth().clip(optionShape)
+            .clickable(onClick = click).padding(horizontal = 16.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        leading?.invoke()
         Column(Modifier.weight(1f)) {
             Label(title,17,weight=FontWeight.Medium)
             if (detail.isNotBlank()) Label(detail,13,muted())
+            if (!value.isNullOrBlank()) Label(value, 12, accent(), modifier = Modifier.padding(top = 3.dp))
         }
         Glyph("chevron",colorResource(R.color.chevron),17)
     }
@@ -202,15 +349,23 @@ internal fun Line(
 
 @Composable internal fun Action(text:String, modifier: Modifier=Modifier, primary:Boolean=false, danger:Boolean=false,
     click:()->Unit) {
-    val background = paper()
+    val inDialogGroup = LocalDialogGroup.current
+    val soft = colorResource(R.color.soft)
+    val background = if (inDialogGroup) soft else paper()
     val back = rememberCanvasBackdrop { drawRect(background) }
-    val tint = when { danger -> Color(0xFFD63C35); primary -> colorResource(R.color.primary_button); else -> colorResource(R.color.soft) }
+    val tint = when {
+        danger -> Color(0xFFD63C35)
+        primary -> colorResource(R.color.primary_button)
+        inDialogGroup -> lerp(soft, ink(), if (isSystemInDarkTheme()) .13f else .09f)
+        else -> soft
+    }
     LiquidButton(click, back, modifier, surfaceColor=tint, contentPadding=12.dp, castShadow=primary) {
         Label(text,16,if(primary || danger) Color.White else accent(),FontWeight.SemiBold,lines=1)
     }
 }
 
-@Composable internal fun Switch(value:Boolean, title:String, toggle:(Boolean)->Unit) {
+@Composable
+internal fun Switch(value: Boolean, title: String, optimistic: Boolean = true, toggle: (Boolean) -> Unit) {
     val base = paper()
     val back = rememberCanvasBackdrop { drawRect(base) }
     val current = rememberUpdatedState(value)
@@ -227,7 +382,7 @@ internal fun Line(
         role = Role.Switch
         toggleableState = androidx.compose.ui.state.ToggleableState(value)
         onClick { change(!value); true }
-    })
+    }, optimistic = optimistic)
 }
 
 internal enum class DockTab(val page: Int, val label: Int, val icon: String) {
@@ -263,7 +418,7 @@ internal enum class DockTab(val page: Int, val label: Int, val icon: String) {
 
 @Composable
 internal fun PageBackButton(back: () -> Unit) {
-    PageHeaderIconButton(stringResource(R.string.ms_back), "back", back)
+    PageHeaderIconButton(stringResource(R.string.ms_back), "back", back, hdrForeground = true)
 }
 
 @Composable
@@ -272,10 +427,10 @@ internal fun RefreshIconButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun PageHeaderIconButton(label: String, icon: String, onClick: () -> Unit) {
+private fun PageHeaderIconButton(label: String, icon: String, onClick: () -> Unit, hdrForeground: Boolean = false) {
     val surface = canvasColor()
     val backdrop = rememberCanvasBackdrop { drawRect(surface) }
-    LiquidIconButton(backdrop, label, isSystemInDarkTheme(), onClick) {
+    LiquidIconButton(backdrop, label, isSystemInDarkTheme(), onClick, hdrForeground = hdrForeground) {
         Glyph(icon)
     }
 }

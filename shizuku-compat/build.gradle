@@ -18,8 +18,8 @@ android {
 
     defaultConfig {
         applicationId 'moe.shizuku.privileged.api'
-        versionCode 2
-        versionName '1.1'
+        versionCode 20261223
+        versionName '2026.12.23'
     }
 
     if (storePath && storePasswordValue) {

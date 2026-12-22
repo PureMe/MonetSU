@@ -92,6 +92,7 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
     private final MonetSUClientManager clientManager;
     private final MonetSUConfigManager configManager;
     private final int managerAppId;
+    private final MainLooperWatchdog watchdog = new MainLooperWatchdog(mainHandler);
     private final AuthorizationDiagnostics authorizationDiagnostics = new AuthorizationDiagnostics();
 
     public MonetSUService() {
@@ -259,6 +260,10 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
 
     @Override
     public void showPermissionConfirmation(int requestCode, @NonNull ClientRecord clientRecord, int callingUid, int callingPid, int userId) {
+        if (configManager.isAllowlistOnly()) {
+            clientRecord.dispatchRequestPermissionResult(requestCode, false);
+            return;
+        }
         ApplicationInfo ai = PackageManagerApis.getApplicationInfoNoThrow(clientRecord.packageName, 0, userId);
         if (ai == null) {
             return;
@@ -297,6 +302,12 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
         }
 
         boolean allowed = data.getBoolean(REQUEST_PERMISSION_REPLY_ALLOWED);
+        if (allowed && configManager.isAllowlistOnly()) {
+            for (ClientRecord record : clientManager.findClients(requestUid)) {
+                if (record.pid == requestPid) record.dispatchRequestPermissionResult(requestCode, record.allowed);
+            }
+            return;
+        }
         boolean onetime = data.getBoolean(REQUEST_PERMISSION_REPLY_IS_ONETIME);
         RuntimeLog.add("Authorization " + (allowed ? "allowed" : "denied") + " for UID " + requestUid
                 + (onetime ? " (session)" : ""));
@@ -416,16 +427,31 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
         return userId == -1 ? UserManagerApis.getUserIdsNoThrow() : List.of(userId);
     }
 
-    private static ParcelableListSlice<PackageInfo> getInstalledApplications(int userId) {
+    private static ParcelableListSlice<PackageInfo> getInstalledApplications(int userId, boolean requestedPermissions) {
         List<PackageInfo> packages = new ArrayList<>();
         for (int user : applicationUsers(userId)) {
-            packages.addAll(ClientPackages.read(0, user));
+            packages.addAll(ClientPackages.read(requestedPermissions ? PackageManager.GET_PERMISSIONS : 0, user));
         }
         return new ParcelableListSlice<>(packages);
     }
 
     @Override
     public boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+        if (code == ServerConstants.BINDER_TRANSACTION_ALLOWLIST_ONLY) {
+            enforceManagerPermission("allowlistOnly");
+            data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            if (data.dataAvail() >= 4) configManager.setAllowlistOnly(data.readBoolean());
+            reply.writeNoException();
+            reply.writeBoolean(configManager.isAllowlistOnly());
+            return true;
+        }
+        if (code == ServerConstants.BINDER_TRANSACTION_SET_WATCHDOG) {
+            enforceManagerPermission("setWatchdog");
+            data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            watchdog.setEnabled(data.readBoolean());
+            reply.writeNoException();
+            return true;
+        }
         //LOGGER.d("transact: code=%d, calling uid=%d", code, Binder.getCallingUid());
         if (code == ServerConstants.BINDER_TRANSACTION_FREEZE_APPS ||
                 code == ServerConstants.BINDER_TRANSACTION_SET_APP_FROZEN) {
@@ -506,6 +532,7 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
             data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
             reply.writeNoException();
             reply.writeBoolean(rootDropped);
+            reply.writeInt(OsUtils.getPid());
             return true;
         }
         if (code == ServerConstants.BINDER_TRANSACTION_RUNTIME_LOG ||
@@ -544,7 +571,7 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
             int userId = data.readInt();
             ParcelableListSlice<PackageInfo> result =
                     code == ServerConstants.BINDER_TRANSACTION_getApplications
-                            ? getApplications(userId) : getInstalledApplications(userId);
+                            ? getApplications(userId) : getInstalledApplications(userId, data.dataAvail() >= 4 && data.readBoolean());
             reply.writeNoException();
             result.writeToParcel(reply, android.os.Parcelable.PARCELABLE_WRITE_RETURN_VALUE);
             return true;

@@ -13,8 +13,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
+import com.monetcarlos.monetsu.manager.GlassDialogPanel
 import com.monetcarlos.monetsu.manager.Action
-import com.monetcarlos.monetsu.manager.Block
 import com.monetcarlos.monetsu.manager.Label
 import com.monetcarlos.monetsu.manager.dialogEntrance
 import com.monetcarlos.monetsu.manager.rememberDialogEntrance
@@ -72,7 +72,7 @@ abstract class LogExportActivity : SubpageActivity() {
 internal fun ClearLogDialog(onDismiss: () -> Unit, onClear: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         val entrance = rememberDialogEntrance()
-        Block(Modifier.padding(vertical = 12.dp).dialogEntrance(entrance)) {
+        GlassDialogPanel(Modifier.dialogEntrance(entrance)) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)

@@ -1,10 +1,23 @@
 package com.monetcarlos.monetsu.manager.starter
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
 import android.os.IBinder
+import android.os.Parcel
 import android.os.SystemClock
 import android.provider.Settings
 import com.monetcarlos.monetsu.MonetSU
+import com.monetcarlos.monetsu.MonetSUApiConstants
+import com.monetcarlos.monetsu.server.ServerConstants
+import com.monetcarlos.monetsu.manager.AppLanguage
+import com.monetcarlos.monetsu.manager.MainActivity
 import com.monetcarlos.monetsu.manager.MonetSUSettings
+import com.monetcarlos.monetsu.manager.R
+import com.monetcarlos.monetsu.manager.diagnostics.Diagnostics
+import com.monetcarlos.monetsu.manager.diagnostics.RuntimeLogsActivity
 import com.monetcarlos.monetsu.manager.application
 import com.monetcarlos.monetsu.manager.diagnostics.StartupJournal
 import com.monetcarlos.monetsu.manager.diagnostics.StartupJournal.Event
@@ -19,6 +32,10 @@ import kotlinx.coroutines.launch
 
 /** Observes only the MonetSU service, and only while this manager process is alive. */
 internal object ServiceRecovery {
+    const val STOP_NOTIFICATIONS = "notify_on_service_failure"
+    private const val NOTIFICATION_CHANNEL = "monetsu_service_failure"
+    private const val NOTIFICATION_ID = 0x4d5356
+    private const val GUARD_RECOVERY_WINDOW_MS = 45_000L
     private const val ENABLED = "recover_on_disconnect"
     private const val GUARD_ENABLED = "guard_service_process"
     private const val PAUSED_BOOT = "service_manually_stopped_on_boot"
@@ -34,6 +51,8 @@ internal object ServiceRecovery {
     private var recovery: Job? = null
     @Volatile private var manualStarts = 0
     private var guardArmed = false
+    private var stopNotice: Job? = null
+    private var watchdogRegistered: IBinder? = null
 
     fun initialize() {
         if (UserHandleCompat.myUserId() != 0) return
@@ -53,6 +72,7 @@ internal object ServiceRecovery {
     }
 
     private fun clearGuard() {
+        setWatchdog(null)
         OfflineAccess.watchService(null)
         guardArmed = false
     }
@@ -60,6 +80,7 @@ internal object ServiceRecovery {
     private fun updateGuard() {
         if (OfflineAccess.connection.value == null) {
             guardArmed = false
+            setWatchdog(null)
             return
         }
         val binder = current ?: return
@@ -68,11 +89,37 @@ internal object ServiceRecovery {
             return
         }
         guardArmed = OfflineAccess.watchService(binder)
+        setWatchdog(binder.takeIf { guardArmed })
+    }
+
+    private fun setWatchdog(binder: IBinder?) {
+        if (binder == watchdogRegistered) return
+        fun setEnabled(target: IBinder, enabled: Boolean): Boolean {
+            if (!target.isBinderAlive) return false
+            val request = Parcel.obtain()
+            val reply = Parcel.obtain()
+            return try {
+                request.writeInterfaceToken(MonetSUApiConstants.BINDER_DESCRIPTOR)
+                request.writeBoolean(enabled)
+                target.transact(ServerConstants.BINDER_TRANSACTION_SET_WATCHDOG, request, reply, 0) &&
+                    run { reply.readException(); true }
+            } catch (_: Exception) {
+                false
+            } finally {
+                request.recycle()
+                reply.recycle()
+            }
+        }
+        watchdogRegistered?.let { setEnabled(it, false) }
+        watchdogRegistered = binder?.takeIf { setEnabled(it, true) }
     }
 
     fun setEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(ENABLED, enabled).apply()
-        if (!enabled) recovery?.cancel()
+        if (!enabled && recovery?.isActive == true) {
+            recovery?.cancel()
+            scheduleStopNotice(2_000L)
+        }
     }
 
     fun automaticAllowed() =
@@ -81,6 +128,7 @@ internal object ServiceRecovery {
     fun pauseForStop() {
         prefs.edit().putInt(PAUSED_BOOT, bootNumber()).apply()
         recovery?.cancel()
+        clearStopNotice()
         clearGuard()
         BootStartupJob.cancel(application)
         StartupJournal.record(Event.STOP)
@@ -108,6 +156,7 @@ internal object ServiceRecovery {
         if (current == binder) return
         val activeMode = StartMode.connected() ?: return
         current = binder
+        clearStopNotice()
         mode = activeMode
         connectedAt = SystemClock.elapsedRealtime()
         MonetSUSettings.setLastLaunchMode(activeMode.preference)
@@ -117,12 +166,18 @@ internal object ServiceRecovery {
     private fun disconnected() {
         if (MonetSU.pingBinder() || current == null) return
         current = null
+        watchdogRegistered = null
         val previousMode = mode ?: return
+        if (!automaticAllowed() || manualStarts != 0 || recovery?.isActive == true) return
         if (guardArmed && isGuardEnabled() && OfflineAccess.connection.value != null) {
             guardArmed = false
+            scheduleStopNotice(GUARD_RECOVERY_WINDOW_MS)
             return
         }
-        if (!isEnabled() || !automaticAllowed() || manualStarts != 0 || recovery?.isActive == true) return
+        if (!isEnabled()) {
+            scheduleStopNotice(2_000L)
+            return
+        }
         if (SystemClock.elapsedRealtime() - connectedAt >= HEALTHY_MS) attempts = 0
 
         recovery = scope.launch {
@@ -139,11 +194,45 @@ internal object ServiceRecovery {
                 } catch (error: StartException) {
                     if (!error.reason.retryable) {
                         StartupJournal.record(Event.RECOVERY_DONE, error.reason.name)
+                        scheduleStopNotice()
                         return@launch
                     }
                 }
             }
             StartupJournal.record(Event.RECOVERY_DONE)
+            scheduleStopNotice()
+        }
+    }
+
+    fun clearStopNotice() {
+        stopNotice?.cancel()
+        application.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+    }
+
+    private fun scheduleStopNotice(delayMillis: Long = 0) {
+        stopNotice?.cancel()
+        if (!prefs.getBoolean(STOP_NOTIFICATIONS, false)) return
+        stopNotice = scope.launch {
+            delay(delayMillis)
+            if (!prefs.getBoolean(STOP_NOTIFICATIONS, false) || !automaticAllowed() ||
+                manualStarts != 0 || MonetSU.pingBinder()) return@launch
+            val manager = application.getSystemService(NotificationManager::class.java)
+            if (!manager.areNotificationsEnabled()) return@launch
+            val context = AppLanguage.localizedContext(application)
+            val title = context.getString(R.string.ms_stop_notice)
+            manager.createNotificationChannel(NotificationChannel(NOTIFICATION_CHANNEL, title,
+                NotificationManager.IMPORTANCE_DEFAULT))
+            val destination = if (Diagnostics.isLoggingEnabled()) RuntimeLogsActivity::class.java else MainActivity::class.java
+            val open = PendingIntent.getActivity(context, NOTIFICATION_ID, Intent(context, destination)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            manager.notify(NOTIFICATION_ID, Notification.Builder(context, NOTIFICATION_CHANNEL)
+                .setSmallIcon(R.drawable.ic_system_icon)
+                .setContentTitle(context.getString(R.string.ms_stop_notice_title))
+                .setContentText(context.getString(R.string.ms_stop_notice_text))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build())
         }
     }
 }

@@ -73,7 +73,7 @@ MonetSU 保留 Shizuku 客户端所需的 Binder 接口、序列化类型、参�
 
 超级莫奈 2.2.23 起，配合 MonetSU 27.0.2 或更新版本可同时连接 MonetSU 和 Shizuku，并分别申请授权。只提供 Shizuku 接口的其他客户端建议只运行一个服务。客户端可以继续显示原有的服务名称。强制检查上游签名或系统运行时权限的客户端仍可能受限。
 
-首页状态卡显示 Android 版本、服务运行身份和兼容的 Shizuku API 版本。界面支持简体中文、繁體中文、English、Türkçe、العربية、Bahasa Indonesia 和 Русский，也可跟随系统语言。
+首页状态卡显示 Android 版本、服务运行身份和兼容的 Shizuku API 版本。界面支持简体中文、繁體中文、བོད་སྐད།（藏语）、English、Türkçe、العربية、Bahasa Indonesia 和 Русский，也可跟随系统语言。
 
 ## 构建
 

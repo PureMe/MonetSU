@@ -1,0 +1,69 @@
+package com.monetcarlos.monetsu.manager.tools
+
+import android.app.admin.DevicePolicyManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.monetcarlos.monetsu.manager.*
+import com.monetcarlos.monetsu.manager.R
+
+class DeviceOwnerActivity : SubpageActivity() {
+    private enum class Owner(val label: Int) {
+        DEVICE(R.string.ms_device_owner), PROFILE(R.string.ms_profile_owner),
+    }
+
+    private var deviceOwner by mutableStateOf<String?>(null)
+    private var profileOwner by mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        showSubpage {
+            Page(stringResource(R.string.ms_device_owner), ::returnToParent) {
+                var selected by remember { mutableStateOf(Owner.DEVICE) }
+                SegmentedOptions(Owner.entries, selected, { stringResource(it.label) }) { selected = it }
+                val owner = if (selected == Owner.DEVICE) deviceOwner else profileOwner
+                val detail = if (selected == Owner.DEVICE) R.string.ms_device_owner_scope
+                    else R.string.ms_profile_owner_scope
+                Block {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Label(stringResource(selected.label), 18, weight = FontWeight.SemiBold)
+                        Label(owner ?: stringResource(R.string.ms_device_owner_none), 15)
+                        Label(stringResource(detail), 15, muted())
+                    }
+                }
+                Action(stringResource(R.string.ms_device_owner_guide), Modifier.fillMaxWidth()) {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://developer.android.com/work/dpc/provisioning")))
+                    }
+                }
+                Action(stringResource(R.string.ms_device_admin_settings), Modifier.fillMaxWidth(), primary = true) {
+                    openDeviceSettings()
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val policy = getSystemService(DevicePolicyManager::class.java)
+        val admins = policy.activeAdmins.orEmpty()
+        deviceOwner = admins.firstOrNull { policy.isDeviceOwnerApp(it.packageName) }?.packageName
+        profileOwner = admins.firstOrNull { policy.isProfileOwnerApp(it.packageName) }?.packageName
+    }
+
+    private fun openDeviceSettings() {
+        val opened = runCatching { startActivity(Intent("android.settings.DEVICE_ADMIN_SETTINGS")) }
+        if (opened.isFailure) runCatching { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
+    }
+}

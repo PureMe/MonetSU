@@ -37,13 +37,14 @@ import kotlinx.coroutines.isActive
 internal enum class BootMode(@param:StringRes val label: Int, @param:StringRes val hint: Int) {
     OFF(R.string.ms_boot_off, R.string.ms_boot_off_hint),
     BROADCAST(R.string.ms_boot_broadcast, R.string.ms_autostart_hint),
+    WIRELESS(R.string.ms_boot_wireless, R.string.ms_boot_wireless_hint),
     WARMUP(R.string.ms_boot_warmup, R.string.ms_boot_warmup_hint),
     ROOT(R.string.ms_root_start, R.string.ms_boot_root_hint);
 
     fun transport(): StartMode? = when (this) {
         OFF -> null
         BROADCAST -> StartMode.last()
-        WARMUP -> StartMode.WIRELESS
+        WIRELESS, WARMUP -> StartMode.WIRELESS
         ROOT -> StartMode.ROOT
     }
 }
@@ -59,7 +60,8 @@ class BootStartupJob : JobService() {
         work = scope.launch {
             val retry = try {
                 ServiceStartup.start(mode, StartSource.BOOT, network = params.network,
-                    allowed = { allowed(bootMode) }, prepareOnly = bootMode == BootMode.WARMUP)
+                    allowed = { allowed(bootMode) }, prepareOnly = bootMode == BootMode.WARMUP,
+                    temporaryWireless = bootMode == BootMode.WIRELESS)
                 false
             } catch (cancelled: CancellationException) {
                 if (!isActive) return@launch

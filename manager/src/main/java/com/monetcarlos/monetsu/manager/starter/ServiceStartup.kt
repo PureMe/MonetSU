@@ -41,6 +41,8 @@ import java.net.ConnectException
 import java.net.SocketTimeoutException
 import javax.net.ssl.SSLProtocolException
 
+internal data class StartupIdentity(val rootDropped: Boolean, val pid: Int?)
+
 internal enum class StartMode(val preference: Int, val uid: Int) {
     ROOT(LaunchMethod.ROOT, 0),
     WIRELESS(LaunchMethod.ADB, 2000);
@@ -50,19 +52,24 @@ internal enum class StartMode(val preference: Int, val uid: Int) {
 
         fun connected(): StartMode? {
             val uid = runCatching { if (MonetSU.pingBinder()) MonetSU.getUid() else -1 }.getOrDefault(-1)
-            return if (uid == 2000 && rootWasDropped()) ROOT else entries.firstOrNull { it.uid == uid }
+            return if (uid == 2000 && readStartupIdentity()?.rootDropped == true) ROOT
+            else entries.firstOrNull { it.uid == uid }
         }
 
-        fun rootWasDropped(): Boolean {
-            val binder = MonetSU.getBinder() ?: return false
+        fun readStartupIdentity(): StartupIdentity? {
+            val binder = MonetSU.getBinder() ?: return null
             val request = Parcel.obtain()
             val reply = Parcel.obtain()
             return try {
                 request.writeInterfaceToken(MonetSUApiConstants.BINDER_DESCRIPTOR)
-                binder.transact(ServerConstants.BINDER_TRANSACTION_ROOT_DROPPED, request, reply, 0) &&
-                    run { reply.readException(); reply.readBoolean() }
+                if (!binder.transact(ServerConstants.BINDER_TRANSACTION_ROOT_DROPPED, request, reply, 0)) return null
+                reply.readException()
+                val rootDropped = reply.readBoolean()
+                // Older services return only the launch identity flag.
+                val pid = if (reply.dataAvail() >= Int.SIZE_BYTES) reply.readInt().takeIf { it > 0 } else null
+                StartupIdentity(rootDropped, pid)
             } catch (_: Exception) {
-                false
+                null
             } finally {
                 reply.recycle()
                 request.recycle()
@@ -92,11 +99,15 @@ internal class StartException(val reason: StartFailure, cause: Exception? = null
 
 /** Every app-initiated command goes through one lock. Automatic starts never replace a live service. */
 internal object ServiceStartup {
+    const val DISABLE_USB_AFTER_START = "disable_usb_debugging_after_start"
     private const val WIFI_DEBUGGING = "adb_wifi_enabled"
     private const val CONNECT_ATTEMPTS = 3
     private const val SERVICE_READY_TIMEOUT_MS = 18_000L
     private val launchLock = Mutex()
     private val exitLine = Regex("monetsu_starter exit with (-?\\d+)")
+
+    suspend fun pairedWirelessPort(): Int =
+        findWirelessPort(StartSource.MANUAL, null, allowed = { true }, onWirelessEnabled = {})
 
     suspend fun start(
         mode: StartMode,
@@ -106,6 +117,7 @@ internal object ServiceStartup {
         offline: Boolean = false,
         prepareOnly: Boolean = false,
         replaceRunning: Boolean = false,
+        temporaryWireless: Boolean = false,
         output: (String) -> Unit = {},
     ): Boolean {
         val atRequest = liveBinder()
@@ -126,33 +138,45 @@ internal object ServiceStartup {
                     !offline && source == StartSource.MANUAL
                 if (before != null && !replace) return@withLock false
 
-                StartupJournal.record(Event.START, origin)
-                withContext(Dispatchers.IO) {
-                    when {
-                        offline -> {
-                            ensureAllowed(allowed)
-                            if (!runCatching { OfflineAccess.start() }.getOrDefault(false)) {
-                                throw StartException(StartFailure.OFFLINE_UNAVAILABLE)
+                var enabledByMonetSU = false
+                try {
+                    StartupJournal.record(Event.START, origin)
+                    withContext(Dispatchers.IO) {
+                        when {
+                            offline -> {
+                                ensureAllowed(allowed)
+                                if (!runCatching { OfflineAccess.start() }.getOrDefault(false)) {
+                                    throw StartException(StartFailure.OFFLINE_UNAVAILABLE)
+                                }
                             }
+                            mode == StartMode.ROOT -> startRoot(output, allowed, replace)
+                            else -> startWirelessCommand(network, output, allowed, source, prepareOnly, replace) {
+                                    enabledByMonetSU = true
+                                }
                         }
-                        mode == StartMode.ROOT -> startRoot(output, allowed, replace)
-                        else -> startWirelessCommand(network, output, allowed, source, prepareOnly, replace)
+                    }
+                    if (prepareOnly) {
+                        withTimeoutOrNull(SERVICE_READY_TIMEOUT_MS) { OfflineAccess.connection.filterNotNull().first() }
+                            ?: throw StartException(StartFailure.SERVICE_TIMEOUT)
+                        ensureAllowed(allowed)
+                        StartupJournal.record(Event.OFFLINE_READY, origin)
+                        return@withLock true
+                    }
+                    StartupJournal.record(Event.WAIT_BINDER, origin)
+                    output(application.getString(R.string.ms_waiting_service))
+                    if (!awaitNewBinder(before, mode, acceptAnyMode = !replace)) {
+                        throw StartException(StartFailure.SERVICE_TIMEOUT)
+                    }
+                    StartupJournal.record(Event.CONNECTED, origin)
+                    disableUsbDebuggingIfRequested()
+                    true
+                } finally {
+                    if (temporaryWireless && enabledByMonetSU) {
+                        runCatching {
+                            Settings.Global.putInt(application.contentResolver, WIFI_DEBUGGING, 0)
+                        }
                     }
                 }
-                if (prepareOnly) {
-                    withTimeoutOrNull(SERVICE_READY_TIMEOUT_MS) { OfflineAccess.connection.filterNotNull().first() }
-                        ?: throw StartException(StartFailure.SERVICE_TIMEOUT)
-                    ensureAllowed(allowed)
-                    StartupJournal.record(Event.OFFLINE_READY, origin)
-                    return@withLock true
-                }
-                StartupJournal.record(Event.WAIT_BINDER, origin)
-                output(application.getString(R.string.ms_waiting_service))
-                if (!awaitNewBinder(before, mode, acceptAnyMode = !replace)) {
-                    throw StartException(StartFailure.SERVICE_TIMEOUT)
-                }
-                StartupJournal.record(Event.CONNECTED, origin)
-                true
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -176,6 +200,17 @@ internal object ServiceStartup {
             StartupJournal.record(Event.FAILED, "$origin / ${failure.reason.name}$technical")
             throw failure
         }
+    }
+
+    private fun disableUsbDebuggingIfRequested() {
+        if (!MonetSUSettings.getPreferences().getBoolean(DISABLE_USB_AFTER_START, false)) return
+        if (application.checkSelfPermission(WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) {
+            StartupJournal.record(Event.FAILED, "USB_DEBUGGING_PERMISSION")
+            return
+        }
+        runCatching { Settings.Global.putInt(application.contentResolver, Settings.Global.ADB_ENABLED, 0) }
+            .onFailure { StartupJournal.record(Event.FAILED, "USB_DEBUGGING_PERMISSION") }
+            .onSuccess { if (!it) StartupJournal.record(Event.FAILED, "USB_DEBUGGING_PERMISSION") }
     }
 
     private suspend fun ensureAllowed(allowed: () -> Boolean) {
@@ -208,6 +243,7 @@ internal object ServiceStartup {
         source: StartSource,
         prepareOnly: Boolean,
         replace: Boolean,
+        onWirelessEnabled: () -> Unit,
     ) {
         val key by lazy(LazyThreadSafetyMode.NONE) {
             try {
@@ -222,7 +258,7 @@ internal object ServiceStartup {
             ensureAllowed(allowed)
             if (!replace && !prepareOnly && liveBinder() != null) return
             output(application.getString(R.string.ms_wireless_discovery))
-            val endpoint = findWirelessPort(source, network, allowed)
+            val endpoint = findWirelessPort(source, network, allowed, onWirelessEnabled)
             if (endpoint !in 1..65535) throw StartException(StartFailure.DISCOVERY_FAILED)
             output(application.getString(R.string.ms_connecting_port, endpoint))
             AdbClient("127.0.0.1", endpoint, key).use { client ->
@@ -271,8 +307,9 @@ internal object ServiceStartup {
         }
     }
 
-    private suspend fun findWirelessPort(source: StartSource, network: Network?, allowed: () -> Boolean): Int =
-        withContext(Dispatchers.Main.immediate) {
+    private suspend fun findWirelessPort(
+        source: StartSource, network: Network?, allowed: () -> Boolean, onWirelessEnabled: () -> Unit
+    ): Int = withContext(Dispatchers.Main.immediate) {
             if (!PairingStatus.isPaired()) throw StartException(StartFailure.PAIR_REQUIRED)
             val resolver = application.contentResolver
             if (Settings.Global.getInt(resolver, WIFI_DEBUGGING, 0) != 1) {
@@ -288,6 +325,7 @@ internal object ServiceStartup {
                     throw StartException(StartFailure.DEBUGGING_OFF, error)
                 }
                 if (!enabled) throw StartException(StartFailure.DEBUGGING_OFF)
+                onWirelessEnabled()
             }
             MonetSUSettings.getWirelessPort()?.let { return@withContext it }
             StartupJournal.record(Event.DISCOVER, source.name)

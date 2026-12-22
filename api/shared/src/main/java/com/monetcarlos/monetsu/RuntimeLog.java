@@ -1,5 +1,7 @@
 package com.monetcarlos.monetsu;
 
+import android.os.Process;
+
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -9,7 +11,15 @@ import java.util.Locale;
 
 /** Bounded diagnostics for events explicitly recorded by MonetSU in this process. */
 public final class RuntimeLog {
-    public enum Level { INFO, WARNING, ERROR }
+    public enum Level {
+        INFO('I'), WARNING('W'), ERROR('E');
+
+        private final char priority;
+
+        Level(char priority) {
+            this.priority = priority;
+        }
+    }
 
     public static final class Entry {
         public final long timestamp;
@@ -26,7 +36,7 @@ public final class RuntimeLog {
     private static final int MAX_ENTRIES = 200;
     private static final int MAX_ENTRY_CHARS = 256;
     private static final ArrayDeque<Entry> entries = new ArrayDeque<>();
-    private static final SimpleDateFormat clock = new SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT);
+    private static final SimpleDateFormat clock = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT);
     private static boolean enabled;
 
     private RuntimeLog() {}
@@ -47,7 +57,9 @@ public final class RuntimeLog {
         String bounded = event.substring(0, Math.min(event.length(), MAX_ENTRY_CHARS));
         if (entries.size() == MAX_ENTRIES) entries.removeFirst();
         long timestamp = System.currentTimeMillis();
-        entries.addLast(new Entry(timestamp, level, clock.format(new Date(timestamp)) + "  " + bounded));
+        String header = clock.format(new Date(timestamp)) + "  " + Process.myPid()
+                + "  " + Process.myTid() + "  " + level.priority;
+        entries.addLast(new Entry(timestamp, level, header + "\n" + bounded));
     }
 
     public static synchronized void clear() {
