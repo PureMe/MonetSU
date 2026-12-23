@@ -83,12 +83,15 @@ afterEvaluate {
 ['debug', 'release'].each { buildType ->
     def nameSuffix = buildType.capitalize()
     def generatedAssets = layout.buildDirectory.dir("generated/compatibilityAssets/${buildType}")
-    def bundleCompat = tasks.register("bundle${nameSuffix}ShizukuCompat", Sync) {
-        dependsOn(":shizuku-compat:assemble${nameSuffix}")
-        from(project(':shizuku-compat').layout.buildDirectory.dir("outputs/apk/${buildType}"))
-        // Release builds without a signing key produce an unsigned APK, which is excluded here.
-        include("shizuku-compat-${buildType}.apk")
-        rename { 'monetsu-shizuku-compat.apk' }
+    def bundleCompat = tasks.register("bundle${nameSuffix}CompatibilityPlugins", Sync) {
+        ['shizuku-compat', 'dhizuku-compat'].each { plugin ->
+            dependsOn(":${plugin}:assemble${nameSuffix}")
+            from(project(":${plugin}").layout.buildDirectory.dir("outputs/apk/${buildType}")) {
+                // Keep unsigned release APKs out of redistributable assets.
+                include("${plugin}-${buildType}.apk")
+                rename { "monetsu-${plugin}.apk" }
+            }
+        }
         into(generatedAssets)
     }
     android.sourceSets.named(buildType) { assets.srcDir(generatedAssets) }

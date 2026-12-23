@@ -118,18 +118,23 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
         configManager = getConfigManager();
         clientManager = getClientManager();
 
-        ApkChangedObservers.start(ai.sourceDir, () -> {
-            if (getManagerApplicationInfo() == null) {
+        final String installedApk = ai.sourceDir;
+        ApkChangedObservers.start(installedApk, () -> {
+            ApplicationInfo manager = getManagerApplicationInfo();
+            if (manager == null) {
                 LOGGER.w("manager app is uninstalled in user 0, exiting...");
                 System.exit(ServerConstants.MANAGER_APP_NOT_FOUND);
+            } else if (!installedApk.equals(manager.sourceDir)) {
+                LOGGER.i("manager APK was replaced, exiting old service");
+                System.exit(0);
             }
         });
 
         BinderSender.register(this);
 
         mainHandler.post(() -> {
-            sendBinderToClient();
             sendBinderToManager();
+            sendBinderToClient();
         });
     }
 

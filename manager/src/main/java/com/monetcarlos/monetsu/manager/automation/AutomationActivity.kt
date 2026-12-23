@@ -20,6 +20,7 @@ class AutomationActivity : SubpageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showSubpage {
+            ShakeGuide(lifecycle, R.string.ms_automation, R.string.ms_automation_hint)
             var enabled by remember { mutableStateOf(ServiceAutomation.enabled()) }
             var token by remember { mutableStateOf(ServiceAutomation.token()) }
             var action by remember { mutableStateOf(ServiceAction.START) }
@@ -29,40 +30,50 @@ class AutomationActivity : SubpageActivity() {
                 Block {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Label(stringResource(R.string.ms_automation_enable), 17, modifier = Modifier.weight(1f))
-                        Switch(enabled, stringResource(R.string.ms_automation_enable)) {
-                            ServiceAutomation.setEnabled(this@AutomationActivity, it)
-                            enabled = it
-                            token = ServiceAutomation.token()
+                        Switch(enabled, stringResource(R.string.ms_automation_enable), optimistic = false) { value ->
+                            identity.run {
+                                ServiceAutomation.setEnabled(this@AutomationActivity, value)
+                                enabled = value
+                                token = ServiceAutomation.token()
+                            }
                         }
                     }
                 }
                 if (enabled) {
                     Block {
-                        Line(stringResource(R.string.ms_automation_choose_action), stringResource(action.label)) {
-                            chooseAction = true
+                        ServiceAction.entries.forEachIndexed { index, option ->
+                            if (index > 0) Rule()
+                            Line(stringResource(option.label), option.action) { copy(option.action) }
                         }
                     }
                     val component = ComponentName(this@AutomationActivity, AutomationReceiver::class.java).flattenToString()
                     val extra = ServiceAutomation.TOKEN_EXTRA
                     val secret = token.orEmpty()
                     Block {
-                        Line(stringResource(R.string.ms_automation_action), action.action) { copy(action.action) }
-                        Rule()
                         Line(stringResource(R.string.ms_adb_activation_package), packageName) { copy(packageName) }
                         Rule()
                         Line(stringResource(R.string.ms_automation_component), component) { copy(component) }
                         Rule()
                         Line(stringResource(R.string.ms_automation_token), "$extra · ••••••••") {
-                            copy("$extra:$secret", sensitive = true)
+                            identity.run { copy("$extra:$secret", sensitive = true) }
+                        }
+                        Rule()
+                        Line(stringResource(R.string.ms_automation_choose_action), stringResource(action.label)) {
+                            chooseAction = true
                         }
                         Rule()
                         Line(stringResource(R.string.ms_automation_adb)) {
-                            copy("adb shell am broadcast -a ${action.action} -n $component --es $extra $secret",
-                                sensitive = true)
+                            identity.run { copy("adb shell am broadcast -a ${action.action} -n $component --es $extra $secret",
+                                sensitive = true) }
+                        }
+                        Rule()
+                        Line("Shell / Termux") {
+                            identity.run { copy("am broadcast -a ${action.action} -n $component --es $extra $secret",
+                                sensitive = true) }
                         }
                         Rule()
                         Line(stringResource(R.string.ms_automation_rotate)) {
-                            token = ServiceAutomation.rotate(this@AutomationActivity)
+                            identity.run { token = ServiceAutomation.rotate(this@AutomationActivity) }
                         }
                     }
                 }

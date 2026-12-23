@@ -117,7 +117,7 @@ int switch_mnt_ns(int pid) {
     return res;
 }
 
-void foreach_proc(foreach_proc_function *func) {
+void foreach_proc(const std::function<void(pid_t)> &func) {
     DIR *dir;
     struct dirent *entry;
 

@@ -43,7 +43,7 @@ dependencyResolutionManagement {
 }
 
 include ':server', ':starter', ':shell'
-include ':manager', ':shizuku-compat'
+include ':manager', ':shizuku-compat', ':dhizuku-compat'
 include ':common'
 
 def root = "api"

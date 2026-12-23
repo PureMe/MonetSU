@@ -2,7 +2,6 @@ package com.monetcarlos.monetsu.manager.tools
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -34,7 +33,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-internal class ToolsPanels(private val context: Context, private val scope: CoroutineScope) {
+internal class ToolsPanels(private val context: LocalizedActivity, private val scope: CoroutineScope) {
     private enum class TerminalMode(val label: String) { SHELL("Shell"), ADB("ADB") }
 
     private val terminal = ShellSession(scope)
@@ -83,11 +82,13 @@ internal class ToolsPanels(private val context: Context, private val scope: Coro
                         Action(stringResource(R.string.ms_stop), Modifier.fillMaxWidth(), danger = true, click = terminal::stop)
                     } else if ((adb || shellAvailable) && command.isNotBlank()) {
                         Action(stringResource(R.string.ms_tools_run), Modifier.fillMaxWidth(), primary = true) {
-                            if (adb) {
-                                val parsed = LocalAdbCommand.parse(command)
-                                if (parsed == null) showMessage(R.string.ms_tools_local_adb_hint)
-                                else terminal.start { parsed.execute() }
-                            } else if (!terminal.start(command)) showMessage(R.string.ms_tools_need_adb)
+                            context.identity.run {
+                                if (adb) {
+                                    val parsed = LocalAdbCommand.parse(command)
+                                    if (parsed == null) showMessage(R.string.ms_tools_local_adb_hint)
+                                    else terminal.start { parsed.execute() }
+                                } else if (!terminal.start(command)) showMessage(R.string.ms_tools_need_adb)
+                            }
                         }
                     }
                 }
@@ -170,15 +171,17 @@ internal class ToolsPanels(private val context: Context, private val scope: Coro
         when {
             remove -> ModuleDialog(stringResource(R.string.ms_tools_remove_title, module.name), { remove = false }) {
                 Action(stringResource(R.string.ms_tools_uninstall), Modifier.fillMaxWidth(), danger = true) {
-                    remove = false
-                    changeModules {
-                        check(store.uninstall(module))
-                        if (moduleId == module.id) {
-                            moduleId = null
-                            moduleProcess.clear()
+                    context.identity.run {
+                        remove = false
+                        changeModules {
+                            check(store.uninstall(module))
+                            if (moduleId == module.id) {
+                                moduleId = null
+                                moduleProcess.clear()
+                            }
+                            modules = store.list()
+                            selectedModule = null
                         }
-                        modules = store.list()
-                        selectedModule = null
                     }
                 }
             }
@@ -186,9 +189,11 @@ internal class ToolsPanels(private val context: Context, private val scope: Coro
                 Label(stringResource(R.string.ms_tools_script_confirm), 14, muted())
                 ConsoleText(checkNotNull(script), 160)
                 Action(stringResource(R.string.ms_start), Modifier.fillMaxWidth(), primary = true) {
-                    val command = checkNotNull(script)
-                    script = null
-                    if (moduleProcess.start(command)) moduleId = module.id else showMessage(R.string.ms_tools_need_adb)
+                    context.identity.run {
+                        val command = script ?: return@run
+                        script = null
+                        if (moduleProcess.start(command)) moduleId = module.id else showMessage(R.string.ms_tools_need_adb)
+                    }
                 }
             }
             currentCode != null -> {

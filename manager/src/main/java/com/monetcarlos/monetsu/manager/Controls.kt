@@ -45,7 +45,11 @@ import kotlin.math.roundToInt
 
 @Composable internal fun ink() = colorResource(R.color.ink)
 @Composable internal fun muted() = colorResource(R.color.muted)
-@Composable internal fun accent() = colorResource(R.color.link)
+@Composable internal fun accent(): Color {
+    val custom = AccentPreference.color ?: return colorResource(R.color.link)
+    val background = colorResource(R.color.soft)
+    return remember(custom, background) { readableColor(custom, background) }
+}
 @Composable internal fun paper() = colorResource(R.color.surface)
 @Composable internal fun canvasColor() = colorResource(R.color.page)
 internal val cardShape = RoundedCornerShape(24.dp)
@@ -353,9 +357,12 @@ internal fun Line(
     val soft = colorResource(R.color.soft)
     val background = if (inDialogGroup) soft else paper()
     val back = rememberCanvasBackdrop { drawRect(background) }
+    val custom = AccentPreference.color
+    val primaryColor = if (custom == null) colorResource(R.color.primary_button)
+        else remember(custom) { readableColor(custom, Color.White) }
     val tint = when {
         danger -> Color(0xFFD63C35)
-        primary -> colorResource(R.color.primary_button)
+        primary -> primaryColor
         inDialogGroup -> lerp(soft, ink(), if (isSystemInDarkTheme()) .13f else .09f)
         else -> soft
     }
@@ -400,14 +407,15 @@ internal enum class DockTab(val page: Int, val label: Int, val icon: String) {
     val write = remember(tabs) { { index: Int -> tabs[index].page.let { if (it != selectedTab.value) callback.value(it) } } }
     val visibleSelection = tabs.any { it.page == tab }
     val normal = ink()
-    val blue = if(isSystemInDarkTheme()) Color(0xFF0091FF) else Color(0xFF0088FF)
+    val selectedColor = if (AccentPreference.color != null) accent()
+        else if (isSystemInDarkTheme()) Color(0xFF0091FF) else Color(0xFF0088FF)
     LiquidBottomTabs(read, write, back, tabs.size, modifier, showSelection = visibleSelection) { selection, reflection, lensBlend ->
         val blend = rememberUpdatedState(lensBlend)
         tabs.forEachIndexed { i, item ->
             val strength by remember(selection,i) { derivedStateOf {
                 (1f - abs(selection() - i).coerceAtMost(1f)) * (1f - blend.value())
             } }
-            val color = if (reflection) blue else lerp(normal, blue, if (visibleSelection) strength else 0f)
+            val color = if (reflection) selectedColor else lerp(normal, selectedColor, if (visibleSelection) strength else 0f)
             LiquidBottomTab({write(i)},Modifier.semantics(mergeDescendants=true) { selected = tab == item.page },!reflection) {
                 Glyph(item.icon,color)
                 Label(stringResource(item.label),11,color,FontWeight.Medium,lines=1)

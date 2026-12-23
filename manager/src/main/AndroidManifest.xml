@@ -5,8 +5,11 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -123,8 +126,36 @@
             android:name=".diagnostics.RuntimeLogsActivity"
             android:theme="@style/MonetSUSecondaryPage"
             android:exported="false" />
+        <receiver android:name=".dhizuku.MonetSUDeviceAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data android:name="android.app.device_admin" android:resource="@xml/monetsu_device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+        <provider android:name=".dhizuku.DhizukuOwnerProvider"
+            android:authorities="${applicationId}.dhizuku_server.provider"
+            android:exported="true" />
+        <activity android:name=".dhizuku.DhizukuGrantActivity"
+            android:excludeFromRecents="true"
+            android:theme="@style/GrantPermissions"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="${applicationId}.action.REQUEST_DHIZUKU_PERMISSION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".tools.DeviceOwnerActivity"
+            android:theme="@style/MonetSUSecondaryPage"
+            android:exported="false" />
+        <activity
+            android:name=".SecurityActivity"
+            android:theme="@style/MonetSUSecondaryPage"
+            android:exported="false" />
+        <activity
+            android:name=".tools.SystemToolsActivity"
             android:theme="@style/MonetSUSecondaryPage"
             android:exported="false" />
         <activity
@@ -139,6 +170,13 @@
             android:name=".automation.AutomationActivity"
             android:theme="@style/MonetSUSecondaryPage"
             android:exported="false" />
+        <service
+            android:name=".starter.ServiceStatusNotification"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled ongoing status and controls for the MonetSU service" />
+        </service>
         <receiver
             android:name=".automation.AutomationReceiver"
             android:exported="true" />

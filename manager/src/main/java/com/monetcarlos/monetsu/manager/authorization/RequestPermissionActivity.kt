@@ -58,8 +58,8 @@ class RequestPermissionActivity : LocalizedActivity() {
                             Label(stringResource(R.string.ms_allow_request, name),21,weight=FontWeight.Bold,lines=3)
                             Label(ai.packageName,13,muted())
                             Label(stringResource(R.string.ms_allow_details, mode),15)
-                            Action(stringResource(R.string.ms_allow_always),Modifier.fillMaxWidth(),true) { decide(true,false) }
-                            Action(stringResource(R.string.ms_allow_once),Modifier.fillMaxWidth()) { decide(true) }
+                            Action(stringResource(R.string.ms_allow_always),Modifier.fillMaxWidth(),true) { identity.run { decide(true, false) } }
+                            Action(stringResource(R.string.ms_allow_once),Modifier.fillMaxWidth()) { identity.run { decide(true) } }
                             Action(stringResource(R.string.ms_deny),Modifier.fillMaxWidth()) { decide(false) }
                         }
                     }

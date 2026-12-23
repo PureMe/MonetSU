@@ -37,7 +37,15 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.server.IShizukuService
 
 class AppControlsActivity : SubpageActivity() {
-    private data class App(val label: String, val info: PackageInfo)
+    private data class App(val label: String, val info: PackageInfo) {
+        val system: Boolean
+            get() = (info.applicationInfo?.flags ?: 0) and
+                (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+    }
+
+    private enum class AppScope(val label: Int) {
+        ALL(R.string.ms_scope_all), USER(R.string.ms_freeze_scope_user), SYSTEM(R.string.ms_scope_system);
+    }
     private val firewall by lazy { intent.getBooleanExtra(EXTRA_FIREWALL, false) }
     private var apps by mutableStateOf<List<App>>(emptyList())
     private var loadingApps by mutableStateOf(true)
@@ -63,10 +71,17 @@ class AppControlsActivity : SubpageActivity() {
         showSubpage {
             SideEffect { detailBack.isEnabled = activePackage != null }
             var query by rememberSaveable { mutableStateOf("") }
+            var scope by rememberSaveable { mutableStateOf(AppScope.ALL) }
             val title = if (firewall) R.string.ms_firewall else R.string.ms_runtime_permissions
+            ShakeGuide(lifecycle, title, if (firewall) R.string.ms_firewall_hint else R.string.ms_runtime_permissions_hint,
+                available = !firewall || activePackage == null)
             val app = apps.firstOrNull { it.info.packageName == activePackage }
-            val visible = remember(apps, query) {
-                apps.filter { it.label.contains(query.trim(), true) || it.info.packageName.contains(query.trim(), true) }
+            val visible = remember(apps, query, scope) {
+                val term = query.trim()
+                apps.filter { entry ->
+                    (scope == AppScope.ALL || entry.system == (scope == AppScope.SYSTEM)) &&
+                        (entry.label.contains(term, true) || entry.info.packageName.contains(term, true))
+                }
             }
             ScrollViewport { top, bottom ->
                 LazyColumn(
@@ -94,12 +109,18 @@ class AppControlsActivity : SubpageActivity() {
                             Label(stringResource(if (firewall) R.string.ms_firewall_hint else R.string.ms_runtime_permissions_hint), 15, muted())
                             if (firewall && chain == false) {
                                 Action(stringResource(R.string.ms_firewall_enable), Modifier.fillMaxWidth(), primary = true) {
-                                    enableFirewall()
+                                    identity.run { enableFirewall() }
                                 }
                             }
                         }
                         item {
                             AppSearchField(query) { query = it }
+                        }
+                        item {
+                            SegmentedOptions(AppScope.entries, scope, { stringResource(it.label) }) { scope = it }
+                        }
+                        if (!loadingApps && !appLoadFailed && visible.isEmpty()) item {
+                            Label(stringResource(R.string.ms_search_empty), 15, muted())
                         }
                         items(visible, key = { it.info.packageName }) { entry ->
                             Block {
@@ -108,7 +129,7 @@ class AppControlsActivity : SubpageActivity() {
                                 }) {
                                     if (!firewall || !busy) {
                                         activePackage = entry.info.packageName
-                                        if (firewall) refreshFirewall(entry.info.packageName)
+                                        if (firewall) refreshFirewall(entry.info.packageName.takeIf { canControlNetworking(entry.info) })
                                     }
                                 }
                             }
@@ -135,7 +156,7 @@ class AppControlsActivity : SubpageActivity() {
                                     }
                                     if (app.info.packageName != packageName && MonetSU.pingBinder()) {
                                         Switch(permission.third, permission.first, optimistic = false) { grant ->
-                                            changeRuntimePermission(app.info, permission.second, grant)
+                                            identity.run { changeRuntimePermission(app.info, permission.second, grant) }
                                         }
                                     } else {
                                         Label(stringResource(if (permission.third) R.string.ms_filter_granted
@@ -155,6 +176,8 @@ class AppControlsActivity : SubpageActivity() {
     private fun FirewallDialog(app: App) {
         val pkg = app.info.packageName
         val rule = denied
+        val editable = canControlNetworking(app.info)
+        val shared = editable && apps.count { it.info.applicationInfo?.uid == app.info.applicationInfo?.uid } > 1
         Dialog(onDismissRequest = ::back) {
             val entrance = rememberDialogEntrance()
             GlassDialogPanel(Modifier.dialogEntrance(entrance)) {
@@ -170,6 +193,7 @@ class AppControlsActivity : SubpageActivity() {
                         }
                     }
                     val status = when {
+                        !editable -> R.string.ms_firewall_system_managed
                         busy -> R.string.ms_firewall_checking
                         rule == true -> R.string.ms_firewall_blocked
                         rule == false -> R.string.ms_firewall_allowed
@@ -177,21 +201,26 @@ class AppControlsActivity : SubpageActivity() {
                         else -> R.string.ms_firewall_unavailable
                     }
                     Label(stringResource(status), 15, muted())
-                    if (!busy) {
+                    if (shared) Label(stringResource(R.string.ms_firewall_shared_uid), 13, muted())
+                    if (editable && !busy) {
                         if (chain == false) {
                             Action(stringResource(R.string.ms_firewall_enable), Modifier.fillMaxWidth(), primary = true) {
-                                enableFirewall(pkg)
+                                identity.run { enableFirewall(pkg) }
                             }
                         } else if (chain == true && rule != null) {
                             val action = if (rule) R.string.ms_firewall_allow else R.string.ms_firewall_block
                             Action(stringResource(action), Modifier.fillMaxWidth(), primary = !rule, danger = rule) {
-                                changeFirewall(pkg) { command ->
-                                    check(isFirewallPackage(pkg) && command("get-package-networking-enabled $pkg") ==
+                                identity.run { changeFirewall(pkg) { command ->
+                                    val current = currentPackage(pkg)
+                                    check(canControlNetworking(current) &&
+                                        current.applicationInfo?.uid == app.info.applicationInfo?.uid &&
+                                        current.firstInstallTime == app.info.firstInstallTime)
+                                    check(command("get-package-networking-enabled $pkg") ==
                                         "$pkg:${if (rule) "deny" else "allow"}")
                                     command("set-package-networking-enabled $rule $pkg")
                                     check(command("get-package-networking-enabled $pkg") ==
                                         "$pkg:${if (rule) "allow" else "deny"}")
-                                }
+                                } }
                             }
                         }
                     }
@@ -215,8 +244,7 @@ class AppControlsActivity : SubpageActivity() {
                         .filter { info ->
                             val uid = info.applicationInfo?.uid ?: return@filter false
                             UserHandle.getUserHandleForUid(uid) == Process.myUserHandle() &&
-                                (!firewall || isFirewallPackage(info.packageName) &&
-                                    (info.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM == 0)
+                                (!firewall || isFirewallPackage(info.packageName))
                         }
                         .map { info -> App(runCatching {
                             info.applicationInfo?.loadLabel(packageManager)?.toString()
@@ -225,6 +253,9 @@ class AppControlsActivity : SubpageActivity() {
                         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
                 }
                 loadingApps = false
+                if (firewall) refreshFirewall(apps.firstOrNull {
+                    it.info.packageName == activePackage && canControlNetworking(it.info)
+                }?.info?.packageName)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -232,7 +263,6 @@ class AppControlsActivity : SubpageActivity() {
                 loadingApps = false
             }
         }
-        if (firewall) refreshFirewall(activePackage)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -296,7 +326,14 @@ class AppControlsActivity : SubpageActivity() {
         }
 
     private fun isFirewallPackage(pkg: String): Boolean =
-        pkg != packageName && PACKAGE.matches(pkg)
+        pkg != packageName && (pkg == "android" || PACKAGE.matches(pkg))
+
+    private fun canControlNetworking(info: PackageInfo): Boolean {
+        val uid = info.applicationInfo?.uid ?: return false
+        // The connectivity command resolves packages in the device owner user and targets UIDs.
+        return UserHandleCompat.myUserId() == 0 && uid in Process.FIRST_APPLICATION_UID..Process.LAST_APPLICATION_UID &&
+            isFirewallPackage(info.packageName)
+    }
 
     private fun refreshFirewall(pkg: String?) = changeFirewall(pkg) { }
 

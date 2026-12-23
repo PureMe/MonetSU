@@ -71,6 +71,13 @@ internal enum class AppLanguage(val tag: String, private val nativeName: String 
 }
 
 open class LocalizedActivity : ComponentActivity() {
+    internal val identity by lazy { IdentityProtection(this) }
+
+    override fun onDestroy() {
+        identity.dispose()
+        super.onDestroy()
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.localizedContext(newBase))
     }

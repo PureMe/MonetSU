@@ -23,6 +23,7 @@ class AdbPairingTutorialActivity : SubpageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showSubpage {
+            ShakeGuide(lifecycle, R.string.ms_pair_guide, R.string.ms_pair_step_submit)
             val stage by PairingStatus.phase.collectAsState()
             Page(stringResource(R.string.ms_pair_title),::returnToParent) {
                 Block {

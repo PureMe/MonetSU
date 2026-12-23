@@ -2,6 +2,7 @@ package com.monetcarlos.monetsu.manager.tools
 
 import android.content.Context
 import android.net.Uri
+import com.monetcarlos.monetsu.manager.AccentPreference
 import com.monetcarlos.monetsu.manager.AppLanguage
 import com.monetcarlos.monetsu.manager.DockTab
 import com.monetcarlos.monetsu.manager.MonetSUSettings
@@ -39,6 +40,7 @@ internal object SettingsBackup {
         val configuration = JSONObject().apply {
             put("version", VERSION)
             put(MonetSUSettings.NIGHT_MODE, MonetSUSettings.getNightMode())
+            put(AccentPreference.KEY, preferences.getString(AccentPreference.KEY, "").orEmpty())
             put(MonetSUSettings.LANGUAGE, AppLanguage.current(context).tag)
             put(GENDER_KEY, preferences.getString(GENDER_KEY, "UNSET"))
             put(DOCK_KEY, JSONArray(preferences.getStringSet(DOCK_KEY, emptySet()).orEmpty().toList()))
@@ -111,6 +113,11 @@ internal object SettingsBackup {
                 .putString(GENDER_KEY, gender)
                 .putStringSet(DOCK_KEY, dock)
                 .putString(UpdateFeed.CHANNEL, update)
+            if (configuration.has(AccentPreference.KEY)) {
+                val hex = configuration.getString(AccentPreference.KEY)
+                require(hex.isEmpty() || AccentPreference.parse(hex) != null)
+                editor.putString(AccentPreference.KEY, hex.ifEmpty { null })
+            }
             for (key in boolKeys) {
                 if (configuration.has(key)) editor.putBoolean(key, configuration.getBoolean(key))
                 else editor.remove(key)

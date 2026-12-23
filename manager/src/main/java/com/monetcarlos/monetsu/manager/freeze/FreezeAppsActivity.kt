@@ -58,7 +58,10 @@ class FreezeAppsActivity : SubpageActivity() {
         super.onCreate(savedInstanceState)
         MonetSU.addBinderReceivedListenerSticky(connected)
         MonetSU.addBinderDeadListener(disconnected)
-        showSubpage { FreezePage() }
+        showSubpage {
+            ShakeGuide(lifecycle, R.string.ms_freeze_apps, R.string.ms_freeze_home_detail)
+            FreezePage()
+        }
     }
 
     override fun onDestroy() {
@@ -214,7 +217,7 @@ class FreezeAppsActivity : SubpageActivity() {
                         stringResource(if (freeze) R.string.ms_freeze_selected else R.string.ms_thaw_selected, targets.size),
                         Modifier.fillMaxWidth().padding(bottom = bottom), primary = !freeze, danger = freeze,
                     ) {
-                        if (freeze) pending = targets else change(targets, false)
+                        if (freeze) pending = targets else identity.run { change(targets, false) }
                     }
                 }
             }
@@ -243,7 +246,9 @@ class FreezeAppsActivity : SubpageActivity() {
             }
         }
         pending?.let { targetsToFreeze ->
-            FreezeConfirmation(targetsToFreeze, onDismiss = { pending = null }) { change(targetsToFreeze, true) }
+            FreezeConfirmation(targetsToFreeze, onDismiss = { pending = null }) {
+                identity.run { change(targetsToFreeze, true) }
+            }
         }
     }
 }

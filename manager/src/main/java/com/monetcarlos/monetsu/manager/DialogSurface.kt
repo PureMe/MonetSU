@@ -37,7 +37,7 @@ private val dialogShape = RoundedRectangle(dialogRadius)
 @Composable
 internal fun Modifier.dialogGlass(backdrop: Backdrop? = null, windowBlur: Boolean = false): Modifier {
     val dark = isSystemInDarkTheme()
-    val tint = paper().copy(alpha = if (dark) .79f else .67f)
+    val tint = paper().copy(alpha = if (dark) .89f else .84f)
     val side = Color.White.copy(alpha = if (dark) .08f else .06f)
     val rim = Brush.verticalGradient(
         0f to Color.White.copy(alpha = if (dark) .52f else .96f),
@@ -51,7 +51,7 @@ internal fun Modifier.dialogGlass(backdrop: Backdrop? = null, windowBlur: Boolea
             shape = { dialogShape },
             effects = {
                 vibrancy()
-                blur(26.dp.toPx())
+                blur(32.dp.toPx())
             },
             highlight = { null },
             shadow = { Shadow(radius = 20.dp, offset = DpOffset(0.dp, 10.dp),
@@ -79,16 +79,21 @@ internal fun GlassDialogPanel(
         val manager = view.context.getSystemService(WindowManager::class.java)
         val original = window?.decorView?.background
         val originalDim = window?.attributes?.dimAmount
-        val hadDim = window?.attributes?.flags?.and(WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0
+        val originalBlur = window?.attributes?.blurBehindRadius ?: 0
+        val flags = WindowManager.LayoutParams.FLAG_DIM_BEHIND or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        val addedFlags = flags and (window?.attributes?.flags ?: 0).inv()
         val listener = Consumer<Boolean> { enabled -> blurEnabled = enabled }
         if (window != null && manager != null) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.addFlags(flags)
+            window.attributes = window.attributes.apply {
+                blurBehindRadius = with(density) { 16.dp.roundToPx() }.coerceAtMost(64)
+            }
             window.setDimAmount(DIALOG_DIM)
             window.setBackgroundDrawable(GradientDrawable().apply {
                 cornerRadius = with(density) { dialogRadius.toPx() }
                 setColor(android.graphics.Color.TRANSPARENT)
             })
-            window.setBackgroundBlurRadius(with(density) { 26.dp.roundToPx() })
+            window.setBackgroundBlurRadius(with(density) { 34.dp.roundToPx() }.coerceAtMost(120))
             blurEnabled = manager.isCrossWindowBlurEnabled
             manager.addCrossWindowBlurEnabledListener(listener)
         }
@@ -98,7 +103,8 @@ internal fun GlassDialogPanel(
                 window.setBackgroundBlurRadius(0)
                 window.setBackgroundDrawable(original)
                 originalDim?.let(window::setDimAmount)
-                if (!hadDim) window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                window.clearFlags(addedFlags)
+                window.attributes = window.attributes.apply { blurBehindRadius = originalBlur }
             }
         }
     }
