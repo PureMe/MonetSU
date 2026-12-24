@@ -105,6 +105,23 @@ object AuthorizationManager {
         }
     }
 
+    internal fun reconnect(uid: Int, packageName: String): Boolean {
+        val binder = MonetSU.getBinder() ?: return false
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(MonetSUApiConstants.BINDER_DESCRIPTOR)
+            data.writeInt(uid)
+            data.writeString(packageName)
+            if (!binder.transact(ServerConstants.BINDER_TRANSACTION_RECONNECT_AUTHORIZED_APP, data, reply, 0)) return false
+            reply.readException()
+            reply.readBoolean()
+        } finally {
+            reply.recycle()
+            data.recycle()
+        }
+    }
+
     internal fun setGranted(binder: IBinder, uid: Int, packageName: String, allowed: Boolean): Boolean {
         check(MonetSU.getBinder() == binder && binder.isBinderAlive)
         val compatible = checkNotNull(readPackages(ServerConstants.BINDER_TRANSACTION_getApplications, binder))

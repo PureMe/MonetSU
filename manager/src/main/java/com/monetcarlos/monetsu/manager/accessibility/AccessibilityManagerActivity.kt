@@ -37,6 +37,7 @@ class AccessibilityManagerActivity : SubpageActivity() {
         val granted: Boolean,
         val reportedActive: Boolean,
         val app: ApplicationInfo,
+        val identity: String?,
     )
     private var services by mutableStateOf<List<Service>>(emptyList())
     private var locked by mutableStateOf(emptySet<String>())
@@ -79,8 +80,11 @@ class AccessibilityManagerActivity : SubpageActivity() {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f)) {
                                 Label(stringResource(R.string.ms_access_watch), 18, weight = FontWeight.SemiBold)
-                                Label(stringResource(if (AccessibilityWatchService.running.value)
-                                    R.string.ms_access_watch_active else R.string.ms_access_watch_inactive), 14, muted())
+                                Label(stringResource(when {
+                                    !AccessibilityWatchService.running.value -> R.string.ms_access_watch_inactive
+                                    locked.isEmpty() -> R.string.ms_access_watch_waiting
+                                    else -> R.string.ms_access_watch_active
+                                }), 14, muted())
                             }
                             Switch(keepalive, stringResource(R.string.ms_access_watch), optimistic = false) { value ->
                                 val change = {
@@ -165,16 +169,12 @@ class AccessibilityManagerActivity : SubpageActivity() {
                             Switch(service.granted, service.name, optimistic = false) { value ->
                                 if (!value) {
                                     AccessibilityWatch.unlock(key)
-                                    if (!readableGrantState || !AccessibilityWatch.changeGrant(this@AccessibilityManagerActivity, service.component, false)) {
-                                        openAccessibilitySettings(service.component)
-                                    }
+                                    applyGrant(service, false)
                                     afterSelection()
-                                } else if (readableGrantState && AccessibilityWatch.canToggleDirectly(this@AccessibilityManagerActivity, service.component, true)) {
+                                } else if (readableGrantState) {
                                     pendingEnable = service
                                 } else {
-                                    // Native Settings owns restricted-setting and
-                                    // enhanced confirmation checks on newer Android.
-                                    openAccessibilitySettings(service.component)
+                                    showGrantResult(AccessibilityWatch.GrantResult.FAILED)
                                 }
                             }
                         }
@@ -191,8 +191,7 @@ class AccessibilityManagerActivity : SubpageActivity() {
                             Action(stringResource(R.string.ms_continue_start), Modifier.fillMaxWidth(), primary = true) {
                                 identity.run {
                                     pendingEnable = null
-                                    if (!AccessibilityWatch.changeGrant(this@AccessibilityManagerActivity, service.component, true))
-                                        openAccessibilitySettings(service.component)
+                                    applyGrant(service, true)
                                     refresh()
                                 }
                             }
@@ -223,6 +222,22 @@ class AccessibilityManagerActivity : SubpageActivity() {
         super.onPause()
     }
 
+    private fun showGrantResult(result: AccessibilityWatch.GrantResult) {
+        if (result == AccessibilityWatch.GrantResult.SUCCESS) return
+        val message = when (result) {
+            AccessibilityWatch.GrantResult.MISSING_PERMISSION -> R.string.ms_access_watch_permission_needed
+            AccessibilityWatch.GrantResult.RESTRICTED -> R.string.ms_access_watch_policy_blocked
+            AccessibilityWatch.GrantResult.CHANGED -> R.string.ms_access_watch_identity_changed
+            else -> R.string.ms_permission_update_failed
+        }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun applyGrant(service: Service, enable: Boolean) {
+        if (!readableGrantState) showGrantResult(AccessibilityWatch.GrantResult.FAILED)
+        else showGrantResult(AccessibilityWatch.changeGrant(this, service.component, enable, service.identity))
+    }
+
     private fun afterSelection() {
         refresh()
         if (keepalive) AccessibilityWatch.syncFromForeground(this)
@@ -242,7 +257,7 @@ class AccessibilityManagerActivity : SubpageActivity() {
             val key = component.flattenToString()
             Service(info.resolveInfo.loadLabel(packageManager).toString(),
                 service.applicationInfo.loadLabel(packageManager).toString(),
-                component, grants?.contains(key) ?: (key in reported), key in reported, service.applicationInfo)
+                component, grants?.contains(key) ?: (key in reported), key in reported, service.applicationInfo, AccessibilityWatch.fingerprint(this, key))
         }.sortedWith(compareByDescending<Service> { it.granted }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 }

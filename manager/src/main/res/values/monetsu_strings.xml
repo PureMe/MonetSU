@@ -546,7 +546,14 @@
     <string name="ms_access_watch_notice_required">Allow notifications to keep monitoring and its stop control visible.</string>
     <string name="ms_access_watch_reported">Android reports active</string>
     <string name="ms_access_watch_stop">Stop monitoring</string>
-    <string name="ms_access_watch_switch_hint">Use the switch to turn services on or off. Third-party grants, newer Android versions, restricted systems or missing permission open Android settings for approval. Tap a granted service lock to monitor it.</string>
+    <string name="ms_access_watch_switch_hint">Switches use authorized secure-settings access when Android permits. Otherwise use the Android settings button. Select a lock to monitor an enabled service.</string>
     <string name="ms_access_watch_unknown">Grant state unavailable; check Android settings</string>
     <string name="ms_access_watch_unlock">Stop monitoring %1$s</string>
+    <string name="ms_authorization_reconnect">Reconnect app</string>
+    <string name="ms_authorization_reconnect_hint">Authorization is saved, but no connection has been observed in this session. Request delivery of the existing service again, then open the app and retry.</string>
+    <string name="ms_authorization_reconnect_requested">Connection request sent; refresh to check the result.</string>
+    <string name="ms_access_watch_waiting">Monitoring is running; waiting for selected services.</string>
+    <string name="ms_access_watch_permission_needed">ADB authorization for WRITE_SECURE_SETTINGS is missing. Grant it or use Android accessibility settings.</string>
+    <string name="ms_access_watch_policy_blocked">Android approval or policy cannot be verified. Use the accessibility settings button to grant access if permitted.</string>
+    <string name="ms_access_watch_identity_changed">The selected service changed. Refresh and select it again.</string>
 </resources>

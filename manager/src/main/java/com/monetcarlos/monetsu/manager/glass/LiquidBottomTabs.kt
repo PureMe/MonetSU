@@ -278,7 +278,7 @@ fun LiquidBottomTabs(
                             val inset = edge.width / 2f
                             drawRoundRect(
                                 color = if (darkGlass) Color.White.copy(alpha = .26f)
-                                    else Color.Black.copy(alpha = .30f),
+                                    else Color.Black.copy(alpha = .15f),
                                 topLeft = Offset(inset, inset),
                                 size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset),
                                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f - inset),

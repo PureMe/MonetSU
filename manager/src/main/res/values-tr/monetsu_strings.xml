@@ -545,7 +545,14 @@
     <string name="ms_access_watch_notice_required">İzleme ve durdurma denetimi görünür kalsın diye bildirimlere izin verin.</string>
     <string name="ms_access_watch_reported">Android etkin olarak bildiriyor</string>
     <string name="ms_access_watch_stop">İzlemeyi durdur</string>
-    <string name="ms_access_watch_switch_hint">Hizmeti açmak veya kapatmak için anahtarı kullanın. Üçüncü taraf uygulama izinleri, daha yeni ve kısıtlı Android sürümleri ya da gerekli izin eksikliği durumunda onay için Android ayarları açılır. İzin verilmiş hizmeti izlemek için yanındaki kilit simgesine dokunun.</string>
+    <string name="ms_access_watch_switch_hint">Android izin verdiğinde anahtarlar yetkilendirilmiş güvenli ayarlar erişimini kullanır. Aksi durumda sistem ayarları düğmesini kullanın. Etkin hizmeti izlemek için kilide dokunun.</string>
     <string name="ms_access_watch_unknown">İzin durumu kullanılamıyor; Android ayarlarını kontrol edin</string>
     <string name="ms_access_watch_unlock">%1$s hizmetini izlemeyi durdur</string>
+    <string name="ms_authorization_reconnect">Uygulamayı yeniden bağla</string>
+    <string name="ms_authorization_reconnect_hint">İzin kaydedildi ancak bu oturumda bağlantı görülmedi. Mevcut hizmeti yeniden gönderin, ardından uygulamayı açıp tekrar deneyin.</string>
+    <string name="ms_authorization_reconnect_requested">Bağlantı isteği gönderildi; sonucu kontrol etmek için yenileyin.</string>
+    <string name="ms_access_watch_waiting">İzleme çalışıyor; hizmet seçilmesi bekleniyor.</string>
+    <string name="ms_access_watch_permission_needed">ADB ile verilmiş WRITE_SECURE_SETTINGS izni eksik. İzni verin veya Android erişilebilirlik ayarlarını kullanın.</string>
+    <string name="ms_access_watch_policy_blocked">Android onayı veya cihaz ilkesi doğrulanamadı. İzin veriliyorsa erişilebilirlik ayarları düğmesini kullanın.</string>
+    <string name="ms_access_watch_identity_changed">Seçilen hizmet değişti. Listeyi yenileyip tekrar seçin.</string>
 </resources>

@@ -545,7 +545,14 @@
     <string name="ms_access_watch_notice_required">ལྟ་རྟོག་དང་མཚམས་འཇོག་གདམ་ཁ་མངོན་པར་བརྡ་ཐོའི་ཆོག་མཆན་སྤྲོད།</string>
     <string name="ms_access_watch_reported">Android ཡིས་འགྲོ་བཞིན་པར་བརྡ་ལན་སྤྲད་ཡོད།</string>
     <string name="ms_access_watch_stop">ལྟ་རྟོག་མཚམས་འཇོག</string>
-    <string name="ms_access_watch_switch_hint">གདམ་ཁས་ཞབས་ཞུ་ཁ་ཕྱེའམ་ཁ་བརྒྱབ། ཕྱོགས་གསུམ་པའི་མཉེན་ཆས་ལ་ཆོག་མཆན་སྤྲོད་སྐབས་སམ་ Android པར་གཞི་གསར་པ་དང་ཚད་བཀག་ཡོད་པ། ཡང་ན་དགོས་པའི་ཆོག་མཆན་མེད་ན་ Android སྒྲིག་སྟངས་ཁ་ཕྱེ་ནས་ངོས་ལེན་བྱེད། ཆོག་མཆན་ཐོབ་ཟིན་པའི་ཞབས་ཞུའི་འཁྲིས་ཀྱི་ཟྭ་རྟགས་མནན་ནས་ལྟ་རྟོག་བྱོས།</string>
+    <string name="ms_access_watch_switch_hint">Android ཡིས་ཆོག་མཆན་སྤྲད་ན་སྒོ་མོ་སྒྲིག་འགོད་དབང་ཆ་བཀོལ། མིན་ན་མ་ལག་སྒྲིག་འགོད་མཐེབ་གནོན་བཀོལ་རོགས། ཞབས་ཞུ་ལྟ་རྟོག་བྱེད་པར་ཟྭ་རྟགས་གནོན།</string>
     <string name="ms_access_watch_unknown">ཆོག་མཆན་གནས་སྟངས་ཀློག་མི་ཐུབ། Android སྒྲིག་སྟངས་ཞིབ་བཤེར་བྱོས།</string>
     <string name="ms_access_watch_unlock">%1$s ལ་ལྟ་རྟོག་མཚམས་འཇོག</string>
+    <string name="ms_authorization_reconnect">ཉེར་སྤྱོད་སླར་མཐུད་པ།</string>
+    <string name="ms_authorization_reconnect_hint">ཆོག་མཆན་ཉར་ཟིན་ཡང་ཐེངས་འདིར་མཐུད་ཟིན་པའི་ཟིན་ཐོ་མེད། ད་ལྟའི་ཞབས་ཞུ་བསྐྱར་གཏོང་བྱས་ནས་ཉེར་སྤྱོད་ཁ་ཕྱེ་སྟེ་བསྐྱར་ཚོད་བྱོས།</string>
+    <string name="ms_authorization_reconnect_requested">མཐུད་པའི་རེ་ཞུ་བཏང་ཟིན། གསར་བཅོས་བྱས་ནས་འབྲས་བུ་ལྟོས།</string>
+    <string name="ms_access_watch_waiting">ལྟ་རྟོག་འཁོར་བཞིན་ཡོད། ཞབས་ཞུ་འདེམས་པར་སྒུག་བཞིན་ཡོད།</string>
+    <string name="ms_access_watch_permission_needed">ADB བརྒྱུད་ནས་ WRITE_SECURE_SETTINGS དབང་ཆ་སྤྲད་མེད། དབང་ཆ་སྤྲོད་པའམ་ Android བདེ་སྤྱོད་སྒྲིག་འགོད་བཀོལ་རོགས།</string>
+    <string name="ms_access_watch_policy_blocked">Android ཆོག་མཆན་ནམ་སྒྲིག་ཆས་སྲིད་ཇུས་ངོས་འཛིན་བྱ་མ་ཐུབ། ཆོག་མཆན་ཡོད་ན་བདེ་སྤྱོད་སྒྲིག་འགོད་མཐེབ་གནོན་བཀོལ་རོགས།</string>
+    <string name="ms_access_watch_identity_changed">བདམས་པའི་ཞབས་ཞུ་འགྱུར་སོང་། ཐོ་གསར་བཅོས་བྱས་ནས་བསྐྱར་དུ་འདེམས་རོགས།</string>
 </resources>

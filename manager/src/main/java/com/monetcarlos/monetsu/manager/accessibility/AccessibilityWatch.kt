@@ -2,7 +2,9 @@ package com.monetcarlos.monetsu.manager.accessibility
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.AppOpsManager
 import android.app.Notification
+import android.app.admin.DevicePolicyManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -17,10 +19,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.Parcel
 import android.os.UserManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.mutableStateOf
+import com.monetcarlos.monetsu.MonetSU
+import com.monetcarlos.monetsu.MonetSUApiConstants
+import com.monetcarlos.monetsu.server.ServerConstants
 import com.monetcarlos.monetsu.manager.AppLanguage
 import com.monetcarlos.monetsu.manager.MonetSUSettings
 import com.monetcarlos.monetsu.manager.R
@@ -70,54 +76,93 @@ internal object AccessibilityWatch {
             .orEmpty().mapNotNull { component(it.id) }.toSet()
     }.getOrDefault(emptySet())
 
-    fun directWriteAllowed(context: Context): Boolean =
-        context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED &&
-            !context.getSystemService(UserManager::class.java).hasUserRestriction("no_config_accessibility")
+    enum class GrantResult { SUCCESS, MISSING_PERMISSION, RESTRICTED, CHANGED, FAILED }
 
-    // Android 13+ has restricted settings and newer releases enhanced
-    // confirmation. Do not substitute a secure-settings write for that
-    // grant flow, even if WRITE_SECURE_SETTINGS was separately granted.
-    fun canToggleDirectly(context: Context, target: ComponentName, enable: Boolean): Boolean {
-        if (!directWriteAllowed(context)) return false
-        if (!enable) return true
-        if (Build.VERSION.SDK_INT >= 33) return false
-        // A non-admin application cannot determine another admin's permitted
-        // accessibility-service allowlist. Only built-in services are always
-        // eligible on legacy Android; every other grant uses native Settings.
-        return runCatching {
-            val flags = context.packageManager.getApplicationInfo(target.packageName, 0).flags
-            (flags and ApplicationInfo.FLAG_SYSTEM) != 0
-        }.getOrDefault(false)
+    private fun directWriteAllowed(context: Context) =
+        context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
+    /** Ask the already authorized ADB service to read the real OS policy. */
+    private fun systemTargetPolicy(uid: Int, packageName: String): Boolean? {
+        val binder = MonetSU.getBinder() ?: return null
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(MonetSUApiConstants.BINDER_DESCRIPTOR)
+            data.writeInt(uid)
+            data.writeString(packageName)
+            if (!binder.transact(ServerConstants.BINDER_TRANSACTION_ACCESSIBILITY_TARGET_POLICY, data, reply, 0)) null
+            else {
+                reply.readException()
+                when (reply.readInt()) { 1 -> true; 0 -> false; else -> null }
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            reply.recycle()
+            data.recycle()
+        }
     }
+
+    // AppOps MODE_ALLOWED explicitly means unrestricted. On Android 15+
+    // MODE_DEFAULT is a deferred ECM decision, not approval. Never change
+    // this app-op or attempt to clear a restricted setting ourselves.
+    private fun enablePolicyAllows(context: Context, target: ComponentName, app: ApplicationInfo): Boolean =
+        runCatching {
+            // The framework's own policy verdict covers trusted installers,
+            // restricted settings and management policy on modern Android.
+            systemTargetPolicy(app.uid, target.packageName)?.let { return@runCatching it }
+            val users = context.getSystemService(UserManager::class.java)
+            val system = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            // Built-in accessibility services are exempt from DPM's permitted
+            // service list. For third-party services, fail closed if another
+            // admin/profile could impose a policy we cannot publicly query.
+            if (!system && (!users.isSystemUser || users.userProfiles.size != 1 ||
+                    context.getSystemService(DevicePolicyManager::class.java).activeAdmins.orEmpty().isNotEmpty())) {
+                return@runCatching false
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                val ops = context.getSystemService(AppOpsManager::class.java)
+                ops.unsafeCheckOpRawNoThrow("android:access_restricted_settings", app.uid, target.packageName) ==
+                    AppOpsManager.MODE_ALLOWED
+            } else true
+        }.getOrDefault(false)
 
     /** Only called by a confirmed, explicit switch action in the manager UI. */
     @Synchronized
-    fun changeGrant(context: Context, target: ComponentName, enable: Boolean): Boolean {
-        if (!canToggleDirectly(context, target, enable)) return false
-        val key = target.flattenToString()
-        val raw = rawGrants(context) ?: return false
-        val contains = raw.any { component(it) == key }
-        if (enable) {
-            if (key !in installed(context) || fingerprint(context, key) == null) return false
-            val info = runCatching { context.packageManager.getServiceInfo(target, 0) }.getOrNull()
-                ?: return false
-            if (info.permission != Manifest.permission.BIND_ACCESSIBILITY_SERVICE) return false
-            if (contains) return true
-        } else {
-            // Disabling clears the monitoring registration before the write;
-            // it can never be silently recreated by the watcher.
-            unlock(key)
-            if (!contains) return true
+    fun changeGrant(context: Context, target: ComponentName, enable: Boolean, expectedIdentity: String?): GrantResult {
+        if (!directWriteAllowed(context)) return GrantResult.MISSING_PERMISSION
+        if (context.getSystemService(UserManager::class.java).hasUserRestriction("no_config_accessibility")) {
+            return GrantResult.RESTRICTED
         }
-        // Preserve every other setting token (including unknown tokens).
+        val key = target.flattenToString()
+        val raw = rawGrants(context) ?: return GrantResult.FAILED
+        val contains = raw.any { component(it) == key }
+        if (expectedIdentity == null || fingerprint(context, key) != expectedIdentity) return GrantResult.CHANGED
+        val info = runCatching { context.packageManager.getServiceInfo(target, 0) }.getOrNull()
+            ?: return GrantResult.CHANGED
+        if (key !in installed(context) || info.permission != Manifest.permission.BIND_ACCESSIBILITY_SERVICE) {
+            return GrantResult.CHANGED
+        }
+        if (enable) {
+            if (contains) return GrantResult.SUCCESS
+            if (!enablePolicyAllows(context, target, info.applicationInfo)) return GrantResult.RESTRICTED
+        } else {
+            // Disabling clears monitoring registration before the write.
+            unlock(key)
+            if (!contains) return GrantResult.SUCCESS
+        }
+        // Preserve other setting tokens (including unknown ones), and
+        // recheck identity after policy query before writing.
+        if (fingerprint(context, key) != expectedIdentity) return GrantResult.CHANGED
         val next = if (enable) raw + key else raw.filterNot { component(it) == key }
-        return runCatching {
+        val updated = runCatching {
             Settings.Secure.putString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
                 next.joinToString(":")) && (granted(context)?.contains(key) == enable)
         }.getOrDefault(false)
+        return if (updated) GrantResult.SUCCESS else GrantResult.FAILED
     }
 
-    private fun fingerprint(context: Context, key: String): String? = runCatching {
+    fun fingerprint(context: Context, key: String): String? = runCatching {
         val component = ComponentName.unflattenFromString(key) ?: return@runCatching null
         val info = context.packageManager.getPackageInfo(component.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
         val signers = info.signingInfo?.apkContentsSigners.orEmpty()
@@ -170,8 +215,7 @@ internal object AccessibilityWatch {
 
     fun syncFromForeground(context: Context): Boolean {
         val eligible = enabled() && canNotify(context) &&
-            context.getSystemService(UserManager::class.java).isUserUnlocked &&
-            verifiedLocks(context).isNotEmpty()
+            context.getSystemService(UserManager::class.java).isUserUnlocked
         if (!eligible) {
             context.stopService(Intent(context, AccessibilityWatchService::class.java))
             return false
@@ -216,7 +260,8 @@ class AccessibilityWatchService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!AccessibilityWatch.enabled() || !AccessibilityWatch.canNotify(this)) {
+        if (!AccessibilityWatch.enabled() || !AccessibilityWatch.canNotify(this) ||
+            !getSystemService(UserManager::class.java).isUserUnlocked) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -227,19 +272,19 @@ class AccessibilityWatchService : Service() {
         }
         running.value = true
         inspect()
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun inspect() {
         handler.removeCallbacks(callback)
         if (!running.value) return
-        val locked = AccessibilityWatch.verifiedLocks(this)
-        if (!AccessibilityWatch.enabled() || !AccessibilityWatch.canNotify(this) || locked.isEmpty()) {
+        if (!AccessibilityWatch.enabled() || !AccessibilityWatch.canNotify(this)) {
             running.value = false
             stopSelf()
             return
         }
-        val missing = (locked - AccessibilityWatch.reported(this)).size
+        val locked = AccessibilityWatch.verifiedLocks(this)
+        val missing = if (locked.isEmpty()) 0 else (locked - AccessibilityWatch.reported(this)).size
         val counts = locked.size to missing
         if (counts != lastNotice) {
             lastNotice = counts
@@ -262,7 +307,8 @@ class AccessibilityWatchService : Service() {
         return Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_system_icon)
             .setContentTitle(ctx.getString(R.string.ms_access_watch))
-            .setContentText(ctx.getString(R.string.ms_access_watch_counts, total, missing))
+            .setContentText(if (total == 0) ctx.getString(R.string.ms_access_watch_waiting)
+                else ctx.getString(R.string.ms_access_watch_counts, total, missing))
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(null, ctx.getString(R.string.ms_access_watch_stop), stop).build())
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)

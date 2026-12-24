@@ -1163,6 +1163,7 @@ class MainActivity : LocalizedActivity() {
         var result by remember { mutableStateOf<AppAuthorizationDiagnostics?>(null) }
         var error by remember { mutableStateOf<Int?>(null) }
         var revision by remember { mutableIntStateOf(0) }
+        var reconnecting by remember { mutableStateOf(false) }
         LaunchedEffect(target.uid, target.pkg, service, revision) {
             result = null
             error = null
@@ -1205,6 +1206,27 @@ class MainActivity : LocalizedActivity() {
             Label(if (details.requestedAt > 0) formatter.format(Date(details.requestedAt)) else unseen, 16)
         } else {
             Label(stringResource(error ?: R.string.ms_loading_apps), 15, muted())
+        }
+        if (details?.permission?.granted == true) {
+            if (details.connectedAt == 0L) Label(stringResource(R.string.ms_authorization_reconnect_hint), 14, muted())
+            Action(stringResource(if (reconnecting) R.string.ms_loading_apps else R.string.ms_authorization_reconnect),
+                Modifier.fillMaxWidth(), primary = true) {
+                if (!reconnecting) {
+                    lifecycleScope.launch {
+                        reconnecting = true
+                        try {
+                            val requested = withContext(Dispatchers.IO) {
+                                runCatching { AuthorizationManager.reconnect(target.uid, target.pkg) }.getOrDefault(false)
+                            }
+                            toast(getString(if (requested) R.string.ms_authorization_reconnect_requested
+                                else R.string.ms_permission_update_failed))
+                            revision++
+                        } finally {
+                            reconnecting = false
+                        }
+                    }
+                }
+            }
         }
         Action(stringResource(R.string.ms_refresh), Modifier.fillMaxWidth()) { revision++ }
     }

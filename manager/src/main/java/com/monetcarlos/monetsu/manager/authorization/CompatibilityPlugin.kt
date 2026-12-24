@@ -1,5 +1,7 @@
 package com.monetcarlos.monetsu.manager.authorization
 
+import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
@@ -41,9 +43,26 @@ internal enum class CompatibilityPlugin(val packageName: String, private val ass
         val (apk, archive) = verifiedArchive(context)
         check(installed.state == State.ABSENT || archive.longVersionCode > installed.versionCode)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.crash-files", apk)
-        return Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // Bootstrapping these compatibility packages must not depend on
+        // a third-party default installer that itself needs Shizuku/Dhizuku.
+        // Keep Android's normal installation confirmation and unknown-source checks.
+        @Suppress("DEPRECATION")
+        val candidates = listOf(Intent.ACTION_INSTALL_PACKAGE, Intent.ACTION_VIEW)
+        for (action in candidates) {
+            val intent = Intent(action)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            intent.clipData = ClipData.newRawUri("compatibility plugin", uri)
+            val native = context.packageManager.queryIntentActivities(
+                intent, PackageManager.MATCH_DEFAULT_ONLY or PackageManager.MATCH_SYSTEM_ONLY
+            ).firstOrNull { resolved ->
+                val info = resolved.activityInfo
+                info != null && info.enabled && info.exported &&
+                    info.applicationInfo.enabled && info.packageName != "com.rosan.installer.x.revived"
+            }?.activityInfo ?: continue
+            return intent.setComponent(ComponentName(native.packageName, native.name))
+        }
+        error("No system package installer is available")
     }
 
     @Synchronized

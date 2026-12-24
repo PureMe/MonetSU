@@ -23,5 +23,7 @@ public class ServerConstants {
     public static final int BINDER_TRANSACTION_SET_APP_FROZEN = 10012;
     public static final int BINDER_TRANSACTION_SET_WATCHDOG = 10013;
     public static final int BINDER_TRANSACTION_ALLOWLIST_ONLY = 10014;
+    public static final int BINDER_TRANSACTION_RECONNECT_AUTHORIZED_APP = 10015;
+    public static final int BINDER_TRANSACTION_ACCESSIBILITY_TARGET_POLICY = 10016;
     public static final int FLAG_SESSION_ALLOWED = 1 << 16;
 }

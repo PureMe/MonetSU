@@ -545,7 +545,14 @@
     <string name="ms_access_watch_notice_required">請允許通知，以便監控和停止按鈕保持可見。</string>
     <string name="ms_access_watch_reported">系統回報正在執行</string>
     <string name="ms_access_watch_stop">停止監控</string>
-    <string name="ms_access_watch_switch_hint">使用開關啟用或停用服務。第三方應用程式授權、較新的 Android 版本、受限制的系統或缺少必要權限時，將開啟 Android 設定以確認授權。點選已授權服務旁的鎖頭圖示即可監控。</string>
+    <string name="ms_access_watch_switch_hint">系統允許時，開關使用已授權的安全設定權限；否則請使用系統設定按鈕。點選鎖定圖示監控已啟用的服務。</string>
     <string name="ms_access_watch_unknown">無法讀取授權狀態，請查看 Android 設定</string>
     <string name="ms_access_watch_unlock">停止監控 %1$s</string>
+    <string name="ms_authorization_reconnect">重新連線應用程式</string>
+    <string name="ms_authorization_reconnect_hint">授權已儲存，但本次服務尚未記錄連線。可重新傳送目前的服務，然後開啟應用程式重試。</string>
+    <string name="ms_authorization_reconnect_requested">已傳送連線請求，請重新整理確認結果。</string>
+    <string name="ms_access_watch_waiting">監控已執行，等待選擇服務。</string>
+    <string name="ms_access_watch_permission_needed">缺少 ADB 授予的 WRITE_SECURE_SETTINGS 權限，請授權或使用系統無障礙設定。</string>
+    <string name="ms_access_watch_policy_blocked">無法確認 Android 授權或裝置政策允許，請使用無障礙設定按鈕依系統提示授權。</string>
+    <string name="ms_access_watch_identity_changed">所選服務已變更，請重新整理後再選擇。</string>
 </resources>

@@ -548,7 +548,14 @@
     <string name="ms_access_watch_notice_required">Разрешите уведомления, чтобы состояние мониторинга и кнопка остановки были видны.</string>
     <string name="ms_access_watch_reported">Android подтверждает активность</string>
     <string name="ms_access_watch_stop">Остановить мониторинг</string>
-    <string name="ms_access_watch_switch_hint">Переключатель включает или отключает службу. Для предоставления доступа сторонним приложениям, на новых версиях Android или при ограничениях, а также без необходимого разрешения открываются настройки Android для подтверждения. Нажмите замок рядом со службой с предоставленным доступом для её мониторинга.</string>
+    <string name="ms_access_watch_switch_hint">Переключатели используют разрешение на изменение защищённых настроек, когда это допускает Android. Иначе воспользуйтесь системными настройками. Значок замка включает мониторинг активной службы.</string>
     <string name="ms_access_watch_unknown">Состояние доступа недоступно; проверьте настройки Android</string>
     <string name="ms_access_watch_unlock">Остановить мониторинг %1$s</string>
+    <string name="ms_authorization_reconnect">Подключить приложение повторно</string>
+    <string name="ms_authorization_reconnect_hint">Разрешение сохранено, но в текущем сеансе подключений нет. Повторно передайте действующую службу, затем откройте приложение и попробуйте снова.</string>
+    <string name="ms_authorization_reconnect_requested">Запрос на подключение отправлен. Обновите данные для проверки.</string>
+    <string name="ms_access_watch_waiting">Мониторинг запущен, ожидание выбранных служб.</string>
+    <string name="ms_access_watch_permission_needed">Не предоставлено разрешение WRITE_SECURE_SETTINGS через ADB. Предоставьте его или используйте настройки специальных возможностей Android.</string>
+    <string name="ms_access_watch_policy_blocked">Не удалось подтвердить разрешение Android или политику устройства. Используйте кнопку настроек специальных возможностей, если доступ разрешён.</string>
+    <string name="ms_access_watch_identity_changed">Выбранная служба изменилась. Обновите список и выберите её снова.</string>
 </resources>

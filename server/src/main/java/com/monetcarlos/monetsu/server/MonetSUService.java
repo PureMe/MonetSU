@@ -501,6 +501,67 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
             reply.writeLong(events.requestedAt());
             return true;
         }
+        if (code == ServerConstants.BINDER_TRANSACTION_ACCESSIBILITY_TARGET_POLICY) {
+            enforceManagerPermission("getAccessibilityTargetPolicy");
+            data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            int uid = data.readInt();
+            String packageName = data.readString();
+            int userId = UserHandleCompat.getUserId(Binder.getCallingUid());
+            int policy = -1; // unavailable/unknown
+            if (packageName != null && UserHandleCompat.getUserId(uid) == userId
+                    && PackageManagerApis.getPackagesForUidNoThrow(uid).contains(packageName)) {
+                long identity = Binder.clearCallingIdentity();
+                try {
+                    // Use Android's own read-only check for device policies
+                    // and Enhanced Confirmation Mode. Never change either.
+                    android.os.IBinder access = ServiceManager.getService("accessibility");
+                    Class<?> iface = Class.forName("android.view.accessibility.IAccessibilityManager");
+                    Class<?> stub = Class.forName("android.view.accessibility.IAccessibilityManager$Stub");
+                    Object service = stub.getMethod("asInterface", android.os.IBinder.class).invoke(null, access);
+                    Object allowed = iface.getMethod("isAccessibilityTargetAllowed", String.class,
+                            int.class, int.class).invoke(service, packageName, uid, userId);
+                    if (allowed instanceof Boolean value) policy = value ? 1 : 0;
+                } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+                    LOGGER.w(error, "Accessibility target policy unavailable");
+                } finally {
+                    Binder.restoreCallingIdentity(identity);
+                }
+            }
+            reply.writeNoException();
+            reply.writeInt(policy);
+            return true;
+        }
+        if (code == ServerConstants.BINDER_TRANSACTION_RECONNECT_AUTHORIZED_APP) {
+            enforceManagerPermission("reconnectAuthorizedApp");
+            data.enforceInterface(MonetSUApiConstants.BINDER_DESCRIPTOR);
+            int uid = data.readInt();
+            String packageName = data.readString();
+            int userId = UserHandleCompat.getUserId(Binder.getCallingUid());
+            boolean requested = false;
+            if (packageName != null && UserHandleCompat.getUserId(uid) == userId
+                    && PackageManagerApis.getPackagesForUidNoThrow(uid).contains(packageName)
+                    && (getFlagsForUid(uid, MonetSUConfigManager.MASK_PERMISSION | ServerConstants.FLAG_SESSION_ALLOWED)
+                        & (MonetSUConfigManager.FLAG_ALLOWED | ServerConstants.FLAG_SESSION_ALLOWED)) != 0) {
+                PackageInfo info = PackageManagerApis.getPackageInfoNoThrow(packageName,
+                        PackageManager.GET_PERMISSIONS | PackageManager.GET_PROVIDERS, userId);
+                if (info != null && info.applicationInfo != null && info.applicationInfo.uid == uid
+                        && info.requestedPermissions != null && ArraysKt.contains(info.requestedPermissions, PERMISSION)
+                        && (ClientProvider.MONETSU.isDeclaredBy(info) || ClientProvider.SHIZUKU.isDeclaredBy(info))) {
+                    long identity = Binder.clearCallingIdentity();
+                    try {
+                        // A retry sends only the existing service Binder, does
+                        // not grant permissions or force-stop the running client.
+                        sendBinderToUserApp(this, packageName, userId, false);
+                        requested = true;
+                    } finally {
+                        Binder.restoreCallingIdentity(identity);
+                    }
+                }
+            }
+            reply.writeNoException();
+            reply.writeBoolean(requested);
+            return true;
+        }
         if (code == ServerConstants.BINDER_TRANSACTION_START_SCENE_ADB ||
                 code == ServerConstants.BINDER_TRANSACTION_START_ADB_APP) {
             enforceManagerPermission("startAdbApp");

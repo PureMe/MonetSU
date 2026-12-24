@@ -545,7 +545,14 @@
     <string name="ms_access_watch_notice_required">اسمح بالإشعارات كي تبقى المراقبة وزر إيقافها ظاهرين.</string>
     <string name="ms_access_watch_reported">أبلغ Android عن نشاط الخدمة</string>
     <string name="ms_access_watch_stop">إيقاف المراقبة</string>
-    <string name="ms_access_watch_switch_hint">استخدم المفتاح لتمكين الخدمات أو تعطيلها. عند منح الإذن لتطبيقات خارجية، أو على إصدارات Android الأحدث أو المقيَّدة، أو عند غياب الإذن المطلوب، تُفتح إعدادات Android للموافقة. انقر رمز القفل بجوار خدمة مصرّح بها لمراقبتها.</string>
+    <string name="ms_access_watch_switch_hint">تستخدم المفاتيح إذن الإعدادات الآمنة الممنوح عندما يسمح Android بذلك. وإلا فاستخدم زر إعدادات النظام. اختر رمز القفل لمراقبة خدمة مفعّلة.</string>
     <string name="ms_access_watch_unknown">حالة الإذن غير متاحة؛ تحقّق من إعدادات Android</string>
     <string name="ms_access_watch_unlock">إيقاف مراقبة %1$s</string>
+    <string name="ms_authorization_reconnect">إعادة توصيل التطبيق</string>
+    <string name="ms_authorization_reconnect_hint">تم حفظ الإذن، لكن لم يُرصد اتصال في هذه الجلسة. أرسل الخدمة الحالية مجددًا ثم افتح التطبيق وأعد المحاولة.</string>
+    <string name="ms_authorization_reconnect_requested">تم إرسال طلب الاتصال؛ حدّث الصفحة للتحقق من النتيجة.</string>
+    <string name="ms_access_watch_waiting">المراقبة قيد التشغيل، في انتظار تحديد الخدمات.</string>
+    <string name="ms_access_watch_permission_needed">إذن WRITE_SECURE_SETTINGS عبر ADB غير ممنوح. امنحه أو استخدم إعدادات إمكانية الوصول في Android.</string>
+    <string name="ms_access_watch_policy_blocked">تعذر التحقق من موافقة Android أو سياسة الجهاز. استخدم زر إعدادات إمكانية الوصول لمنح الإذن إذا كان مسموحًا.</string>
+    <string name="ms_access_watch_identity_changed">تغيرت الخدمة المحددة. حدّث القائمة واخترها مرة أخرى.</string>
 </resources>

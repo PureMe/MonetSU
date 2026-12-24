@@ -545,7 +545,14 @@
     <string name="ms_access_watch_notice_required">Izinkan notifikasi agar pemantauan dan kontrol berhenti tetap terlihat.</string>
     <string name="ms_access_watch_reported">Android melaporkan layanan aktif</string>
     <string name="ms_access_watch_stop">Hentikan pemantauan</string>
-    <string name="ms_access_watch_switch_hint">Gunakan sakelar untuk mengaktifkan atau menonaktifkan layanan. Pemberian izin kepada aplikasi pihak ketiga, versi Android yang lebih baru atau dibatasi, atau izin yang belum ada akan membuka pengaturan Android untuk konfirmasi. Ketuk ikon kunci di samping layanan yang telah diberi izin untuk memantaunya.</string>
+    <string name="ms_access_watch_switch_hint">Sakelar menggunakan izin pengaturan aman saat Android mengizinkannya. Jika tidak, gunakan tombol pengaturan sistem. Ketuk ikon kunci untuk memantau layanan aktif.</string>
     <string name="ms_access_watch_unknown">Status izin tidak tersedia; periksa pengaturan Android</string>
     <string name="ms_access_watch_unlock">Hentikan pemantauan %1$s</string>
+    <string name="ms_authorization_reconnect">Hubungkan ulang aplikasi</string>
+    <string name="ms_authorization_reconnect_hint">Izin tersimpan, tetapi koneksi belum terdeteksi dalam sesi ini. Kirim ulang layanan yang ada, lalu buka aplikasi dan coba lagi.</string>
+    <string name="ms_authorization_reconnect_requested">Permintaan koneksi dikirim; segarkan untuk memeriksa hasil.</string>
+    <string name="ms_access_watch_waiting">Pemantauan berjalan; menunggu layanan dipilih.</string>
+    <string name="ms_access_watch_permission_needed">Izin WRITE_SECURE_SETTINGS melalui ADB belum diberikan. Berikan izin atau gunakan pengaturan aksesibilitas Android.</string>
+    <string name="ms_access_watch_policy_blocked">Persetujuan Android atau kebijakan perangkat tidak dapat diverifikasi. Gunakan tombol pengaturan aksesibilitas untuk memberi izin jika diperbolehkan.</string>
+    <string name="ms_access_watch_identity_changed">Layanan yang dipilih telah berubah. Segarkan daftar lalu pilih kembali.</string>
 </resources>
