@@ -491,4 +491,5 @@
     <string name="ms_owner_removed">MonetSU is no longer an owner or active administrator in this user. You can open app info to uninstall if Android allows it.</string>
     <string name="ms_owner_remove_failed">Removal could not be verified. Check device management settings and retry if MonetSU is still active. Some policies may remain.</string>
     <string name="ms_owner_open_app_info">Open app info</string>
+    <string name="ms_root_binder_blocked">The root environment blocks the service connection (SELinux Binder policy). Check your root manager and ROM compatibility; device security settings have not been changed.</string>
 </resources>

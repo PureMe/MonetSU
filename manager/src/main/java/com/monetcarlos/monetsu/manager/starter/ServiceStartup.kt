@@ -83,6 +83,7 @@ internal enum class StartSource { MANUAL, BOOT, RECOVERY }
 internal enum class StartFailure(val retryable: Boolean, @param:StringRes val message: Int) {
     ROOT_DENIED(false, R.string.start_with_root_failed),
     ROOT_DROP_FAILED(false, R.string.ms_root_drop_failed),
+    ROOT_BINDER_BLOCKED(false, R.string.ms_root_binder_blocked),
     PAIR_REQUIRED(false, R.string.ms_pair_required),
     DEBUGGING_OFF(false, R.string.ms_diag_debugging_off),
     DISCOVERY_TIMEOUT(true, R.string.ms_diag_discovery_timeout),
@@ -219,20 +220,48 @@ internal object ServiceStartup {
     }
 
     private suspend fun startRoot(output: (String) -> Unit, allowed: () -> Boolean, replace: Boolean) {
-        if (!Shell.getShell().isRoot) throw StartException(StartFailure.ROOT_DENIED)
         ensureAllowed(allowed)
-        val command = buildString {
-            append(Starter.internalCommand)
-            if (!replace) append(" --if-stopped")
-            if (MonetSUSettings.getPreferences().getBoolean(MonetSUSettings.ROOT_DROP_TO_SHELL, false)) {
-                append(" --drop-root-to-shell")
-            }
+        output("Root: requesting a fresh shell")
+        // The main libsu shell is cached, including a non-root fallback.
+        // Retrying must ask the root manager again rather than reuse a denial.
+        val shell = try {
+            Shell.Builder.create().build()
+        } catch (error: Exception) {
+            output("Root shell unavailable (${error.javaClass.simpleName})")
+            throw StartException(StartFailure.ROOT_DENIED, error)
         }
-        val result = Shell.cmd(command).exec()
-        result.out.forEach(output)
-        if (result.code != 0) {
-            StartupJournal.record(Event.FAILED, "Root / exit=${result.code}")
-            throw StartException(if (result.code == 11) StartFailure.ROOT_DROP_FAILED else StartFailure.STARTER_FAILED)
+        try {
+            if (!shell.isRoot) {
+                output("Root permission denied or unavailable; starter was not executed")
+                throw StartException(StartFailure.ROOT_DENIED)
+            }
+            ensureAllowed(allowed)
+            output("Root shell authorized")
+            val command = buildString {
+                append(Starter.internalCommand)
+                if (!replace) append(" --if-stopped")
+                if (MonetSUSettings.getPreferences().getBoolean(MonetSUSettings.ROOT_DROP_TO_SHELL, false)) {
+                    append(" --drop-root-to-shell")
+                }
+            }
+            val stdout = mutableListOf<String>()
+            val stderr = mutableListOf<String>()
+            // Use the same shell whose root identity was checked, and retain
+            // stderr rather than hiding native starter failures.
+            val result = shell.newJob().add(command).to(stdout, stderr).exec()
+            stdout.forEach(output)
+            stderr.forEach(output)
+            output("Root starter exit: ${result.code}")
+            if (!result.isSuccess) {
+                StartupJournal.record(Event.FAILED, "Root / exit=${result.code}")
+                throw StartException(when (result.code) {
+                    10 -> StartFailure.ROOT_BINDER_BLOCKED
+                    11 -> StartFailure.ROOT_DROP_FAILED
+                    else -> StartFailure.STARTER_FAILED
+                })
+            }
+        } finally {
+            runCatching { shell.close() }
         }
     }
 

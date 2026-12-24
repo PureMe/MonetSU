@@ -77,10 +77,11 @@ class ServiceStatusNotification : Service() {
 
     companion object {
         const val KEY = "ongoing_service_status"
+        const val DEFAULT_ENABLED = true
         const val ACTION_OPEN_CONTROLS = "com.monetcarlos.monetsu.action.SHOW_STARTUP_OPTIONS"
         private const val CHANNEL = "monetsu_service_status"
         private const val ID = 0x4d5359
-        fun enabled(): Boolean = MonetSUSettings.getPreferences().getBoolean(KEY, false)
+        fun enabled(): Boolean = MonetSUSettings.getPreferences().getBoolean(KEY, DEFAULT_ENABLED)
 
         fun syncFromForeground(context: Context) {
             val intent = Intent(context, ServiceStatusNotification::class.java)

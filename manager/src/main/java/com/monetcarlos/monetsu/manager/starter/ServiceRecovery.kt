@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 /** Observes only the MonetSU service, and only while this manager process is alive. */
 internal object ServiceRecovery {
     const val STOP_NOTIFICATIONS = "notify_on_service_failure"
+    const val DEFAULT_STOP_NOTIFICATIONS = true
     private const val NOTIFICATION_CHANNEL = "monetsu_service_failure"
     private const val NOTIFICATION_ID = 0x4d5356
     private const val GUARD_RECOVERY_WINDOW_MS = 45_000L
@@ -211,10 +212,10 @@ internal object ServiceRecovery {
 
     private fun scheduleStopNotice(delayMillis: Long = 0) {
         stopNotice?.cancel()
-        if (!prefs.getBoolean(STOP_NOTIFICATIONS, false)) return
+        if (!prefs.getBoolean(STOP_NOTIFICATIONS, DEFAULT_STOP_NOTIFICATIONS)) return
         stopNotice = scope.launch {
             delay(delayMillis)
-            if (!prefs.getBoolean(STOP_NOTIFICATIONS, false) || !automaticAllowed() ||
+            if (!prefs.getBoolean(STOP_NOTIFICATIONS, DEFAULT_STOP_NOTIFICATIONS) || !automaticAllowed() ||
                 manualStarts != 0 || MonetSU.pingBinder()) return@launch
             val manager = application.getSystemService(NotificationManager::class.java)
             if (!manager.areNotificationsEnabled()) return@launch

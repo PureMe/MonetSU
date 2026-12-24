@@ -460,9 +460,30 @@ class MainActivity : LocalizedActivity() {
         hdr.applyPreferences()
         applyRecentsPreference()
         ServiceStatusNotification.syncFromForeground(this)
+        requestDefaultNotificationPermissionOnce()
         reload()
         checkForUpdate(manual = false)
     }
+    // Defaults do not grant Android's notification permission. Ask once for
+    // the newly default-enabled features; preserve explicit user preferences.
+    private fun requestDefaultNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return
+        val preferences = MonetSUSettings.getPreferences()
+        val prompted = "default_service_notification_permission_prompted"
+        if (preferences.getBoolean(prompted, false)) return
+        val newDefault = !preferences.contains(ServiceRecovery.STOP_NOTIFICATIONS) ||
+            !preferences.contains(ServiceStatusNotification.KEY)
+        val enabled = preferences.getBoolean(ServiceRecovery.STOP_NOTIFICATIONS,
+            ServiceRecovery.DEFAULT_STOP_NOTIFICATIONS) || ServiceStatusNotification.enabled()
+        if (!newDefault || !enabled) return
+        preferences.edit().putBoolean(prompted, true).apply()
+        if (!shouldShowRequestPermissionRationale(permission)) {
+            requestStopNotifications.launch(permission)
+        }
+    }
+
     override fun onStop() { hdr.stop(); super.onStop() }
     override fun onDestroy() {
         detailPage?.back?.dispose()
@@ -1483,9 +1504,9 @@ class MainActivity : LocalizedActivity() {
                     }
                 }
                 Rule()
-                PreferenceFlag(ServiceRecovery.STOP_NOTIFICATIONS, false,
+                PreferenceFlag(ServiceRecovery.STOP_NOTIFICATIONS, ServiceRecovery.DEFAULT_STOP_NOTIFICATIONS,
                     R.string.ms_stop_notice, R.string.ms_stop_notice_hint) {
-                    if (MonetSUSettings.getPreferences().getBoolean(ServiceRecovery.STOP_NOTIFICATIONS, false)) {
+                    if (MonetSUSettings.getPreferences().getBoolean(ServiceRecovery.STOP_NOTIFICATIONS, ServiceRecovery.DEFAULT_STOP_NOTIFICATIONS)) {
                         if (Build.VERSION.SDK_INT >= 33 &&
                             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                             requestStopNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -1493,7 +1514,7 @@ class MainActivity : LocalizedActivity() {
                     } else ServiceRecovery.clearStopNotice()
                 }
                 Rule()
-                PreferenceFlag(ServiceStatusNotification.KEY, false, R.string.ms_service_status_notification,
+                PreferenceFlag(ServiceStatusNotification.KEY, ServiceStatusNotification.DEFAULT_ENABLED, R.string.ms_service_status_notification,
                     R.string.ms_service_status_notification_hint) {
                     if (ServiceStatusNotification.enabled() && Build.VERSION.SDK_INT >= 33 &&
                         checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
