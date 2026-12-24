@@ -15,6 +15,10 @@ import androidx.compose.ui.unit.dp
 internal const val DIALOG_ENTRANCE_MS = 230
 
 internal fun GraphicsLayerScope.applyDialogEntrance(visibility: Float) {
+    // Keep the actual animated compositing layer rounded, not just its child
+    // background. This mask also applies during alpha/scale and predictive back.
+    shape = dialogShape
+    clip = true
     val remaining = 1f - visibility
     translationY = 12.dp.toPx() * remaining
     scaleX = 1f - .05f * remaining

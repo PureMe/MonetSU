@@ -16,14 +16,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.RoundedRectangle
 import com.monetcarlos.monetsu.manager.glass.LocalGlassHdr
 import com.monetcarlos.monetsu.manager.glass.hdrOptionFill
@@ -32,7 +30,7 @@ import java.util.function.Consumer
 internal const val DIALOG_DIM = .32f
 internal val LocalDialogContent = staticCompositionLocalOf { false }
 private val dialogRadius = 28.dp
-private val dialogShape = RoundedRectangle(dialogRadius)
+internal val dialogShape = RoundedRectangle(dialogRadius)
 
 @Composable
 internal fun Modifier.dialogGlass(backdrop: Backdrop? = null, windowBlur: Boolean = false): Modifier {
@@ -46,7 +44,7 @@ internal fun Modifier.dialogGlass(backdrop: Backdrop? = null, windowBlur: Boolea
         1f to Color.White.copy(alpha = if (dark) .45f else .86f),
     )
     val surface = if (backdrop != null) {
-        drawBackdrop(
+        Modifier.drawBackdrop(
             backdrop = backdrop,
             shape = { dialogShape },
             effects = {
@@ -54,14 +52,18 @@ internal fun Modifier.dialogGlass(backdrop: Backdrop? = null, windowBlur: Boolea
                 blur(32.dp.toPx())
             },
             highlight = { null },
-            shadow = { Shadow(radius = 20.dp, offset = DpOffset(0.dp, 10.dp),
-                color = Color.Black.copy(alpha = if (dark) .42f else .24f)) },
+            // The outer rounded layer owns clipping; a separate backdrop shadow
+            // can briefly expose its rectangular offscreen buffer while fading.
+            shadow = { null },
             onDrawSurface = { drawRect(tint) },
         )
     } else {
-        clip(dialogShape).background(if (windowBlur) tint else paper())
+        Modifier.background(if (windowBlur) tint else paper())
     }
-    return surface.border(1.dp, rim, dialogShape)
+    // Clip the backdrop, rim, HDR bitmap and descendants as one surface.
+    // Clipping only the plain-background branch leaves the glass branch's
+    // offscreen render target unmasked during the first animation frames.
+    return clip(dialogShape).then(surface).border(1.dp, rim, dialogShape)
 }
 
 /** Native Dialogs keep their own window, focus handling and dismissal behavior. */
