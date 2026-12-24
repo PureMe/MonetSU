@@ -481,4 +481,13 @@
     <string name="ms_ice_box_hint">先在冰箱中選擇 ADB 方式，讓它準備啟用指令碼</string>
     <string name="ms_reboot_recovery">重新啟動至 Recovery</string>
     <string name="ms_reboot_recovery_confirm">裝置會立即重新啟動並嘗試進入 Recovery，請先儲存工作</string>
+    <string name="ms_owner_admin_only">裝置管理員（非擁有者）</string>
+    <string name="ms_owner_remove">解除 MonetSU 管理授權</string>
+    <string name="ms_owner_remove_detail">僅解除 MonetSU 的管理身分和 Dhizuku 授權，部分裝置原則可能仍然保留。重新取得擁有者身分需要再次滿足設定條件。本操作不會清除資料或自動解除安裝應用程式。</string>
+    <string name="ms_owner_provision_notice">設為擁有者後，Android 可能禁止直接解除安裝 MonetSU。請先在此頁面解除管理授權。</string>
+    <string name="ms_owner_managed_profile_notice">Android 不允許直接解除此工作資料的擁有者。請在系統設定中查看工作資料管理。刪除工作資料會清除其中的資料，MonetSU 不會自動執行。</string>
+    <string name="ms_owner_removing">正在解除管理授權並檢查 Android 狀態…</string>
+    <string name="ms_owner_removed">已確認 MonetSU 在目前使用者中不再是擁有者或啟用的管理員。可開啟應用程式資訊，在系統允許時解除安裝。</string>
+    <string name="ms_owner_remove_failed">未能確認解除成功。請檢查裝置管理設定，若 MonetSU 仍處於啟用狀態，可重試。部分裝置原則可能仍然保留。</string>
+    <string name="ms_owner_open_app_info">開啟應用程式資訊</string>
 </resources>

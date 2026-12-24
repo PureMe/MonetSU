@@ -482,4 +482,13 @@
     <string name="ms_ice_box_hint">First select ADB mode in Ice Box so it can prepare its activation script</string>
     <string name="ms_reboot_recovery">Reboot to Recovery</string>
     <string name="ms_reboot_recovery_confirm">The phone will restart immediately and try to enter Recovery. Save your work first</string>
+    <string name="ms_owner_admin_only">Device administrator (not owner)</string>
+    <string name="ms_owner_remove">Remove MonetSU management</string>
+    <string name="ms_owner_remove_detail">Only MonetSU will lose its management role and Dhizuku grants. Some device policies may remain. Restoring ownership requires provisioning again. This action does not erase data or uninstall the app.</string>
+    <string name="ms_owner_provision_notice">While MonetSU is an owner, Android may prevent uninstalling it. Remove management here before uninstalling.</string>
+    <string name="ms_owner_managed_profile_notice">Android does not allow this work profile owner to be cleared directly. Review work profile management in system settings. Removing the work profile deletes its data. MonetSU will not do this automatically.</string>
+    <string name="ms_owner_removing">Removing management and checking Android status…</string>
+    <string name="ms_owner_removed">MonetSU is no longer an owner or active administrator in this user. You can open app info to uninstall if Android allows it.</string>
+    <string name="ms_owner_remove_failed">Removal could not be verified. Check device management settings and retry if MonetSU is still active. Some policies may remain.</string>
+    <string name="ms_owner_open_app_info">Open app info</string>
 </resources>

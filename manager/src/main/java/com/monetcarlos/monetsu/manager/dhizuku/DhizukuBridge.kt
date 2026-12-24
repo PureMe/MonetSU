@@ -19,7 +19,13 @@ import com.monetcarlos.monetsu.manager.MonetSUSettings
 import java.util.concurrent.ConcurrentHashMap
 
 @Keep
-class MonetSUDeviceAdminReceiver : DeviceAdminReceiver()
+class MonetSUDeviceAdminReceiver : DeviceAdminReceiver() {
+    override fun onDisabled(context: Context, intent: android.content.Intent) {
+        super.onDisabled(context, intent)
+        MonetSUSettings.initialize(context)
+        DhizukuBridge.setEnabled(false)
+    }
+}
 
 internal object DhizukuBridge {
     const val ACTION = "com.monetcarlos.monetsu.action.REQUEST_DHIZUKU_PERMISSION"

@@ -481,4 +481,13 @@
     <string name="ms_ice_box_hint">先在冰箱中选择 ADB 方式，让它准备激活脚本</string>
     <string name="ms_reboot_recovery">重启到 Recovery</string>
     <string name="ms_reboot_recovery_confirm">设备会立即重启并尝试进入 Recovery，请先保存正在进行的工作</string>
+    <string name="ms_owner_admin_only">设备管理员（非所有者）</string>
+    <string name="ms_owner_remove">解除 MonetSU 管理授权</string>
+    <string name="ms_owner_remove_detail">仅解除 MonetSU 的管理身份和 Dhizuku 授权，部分设备策略可能仍然保留。重新获得所有者身份需要再次满足配置条件。本操作不会清除数据或自动卸载应用。</string>
+    <string name="ms_owner_provision_notice">设为所有者后，Android 可能禁止直接卸载 MonetSU。请先在此页面解除管理授权。</string>
+    <string name="ms_owner_managed_profile_notice">Android 不允许直接解除此工作资料的所有者。请在系统设置中查看工作资料管理。删除工作资料会清除其中的数据，MonetSU 不会自动执行。</string>
+    <string name="ms_owner_removing">正在解除管理授权并检查 Android 状态…</string>
+    <string name="ms_owner_removed">已确认 MonetSU 在当前用户中不再是所有者或启用的管理员。可打开应用信息，在系统允许时卸载。</string>
+    <string name="ms_owner_remove_failed">未能确认解除成功。请检查设备管理设置，若 MonetSU 仍处于启用状态，可重试。部分设备策略可能仍然保留。</string>
+    <string name="ms_owner_open_app_info">打开应用信息</string>
 </resources>
