@@ -481,4 +481,6 @@
     <string name="ms_ice_box_hint">Etkinleştirme betiği için önce Ice Box’ta ADB modunu seçin</string>
     <string name="ms_reboot_recovery">Recovery modunda yeniden başlat</string>
     <string name="ms_reboot_recovery_confirm">Cihaz hemen yeniden başlayıp Recovery moduna girmeyi deneyecek. Önce açık çalışmalarınızı kaydedin</string>
+    <string name="ms_accessibility_search">Hizmet, uygulama veya paket ara</string>
+    <string name="ms_accessibility_search_empty">Eşleşen erişilebilirlik hizmeti bulunamadı.</string>
 </resources>

@@ -481,4 +481,6 @@
     <string name="ms_ice_box_hint">اختر وضع ADB في Ice Box أولًا لإعداد برنامج التفعيل</string>
     <string name="ms_reboot_recovery">إعادة التشغيل في وضع الاسترداد</string>
     <string name="ms_reboot_recovery_confirm">سيعاد تشغيل الجهاز فورًا للدخول إلى وضع الاسترداد. احفظ عملك أولًا</string>
+    <string name="ms_accessibility_search">البحث عن الخدمات أو التطبيقات أو الحزم</string>
+    <string name="ms_accessibility_search_empty">لم يتم العثور على خدمات إمكانية الوصول المطابقة.</string>
 </resources>

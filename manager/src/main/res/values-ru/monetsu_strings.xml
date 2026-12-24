@@ -484,4 +484,6 @@
     <string name="ms_ice_box_hint">Сначала выберите режим ADB в Ice Box для подготовки скрипта</string>
     <string name="ms_reboot_recovery">Перезагрузить в Recovery</string>
     <string name="ms_reboot_recovery_confirm">Устройство немедленно перезагрузится и попробует войти в Recovery. Сначала сохраните работу</string>
+    <string name="ms_accessibility_search">Поиск служб, приложений или пакетов</string>
+    <string name="ms_accessibility_search_empty">Подходящие службы специальных возможностей не найдены.</string>
 </resources>

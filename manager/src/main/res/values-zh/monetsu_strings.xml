@@ -491,4 +491,6 @@
     <string name="ms_owner_remove_failed">未能确认解除成功。请检查设备管理设置，若 MonetSU 仍处于启用状态，可重试。部分设备策略可能仍然保留。</string>
     <string name="ms_owner_open_app_info">打开应用信息</string>
     <string name="ms_root_binder_blocked">当前 Root 环境的 SELinux Binder 策略阻止服务连接。请检查 Root 管理器与系统的兼容性；MonetSU 不会修改系统安全设置。</string>
+    <string name="ms_accessibility_search">搜索服务、应用或包名</string>
+    <string name="ms_accessibility_search_empty">未找到匹配的无障碍服务</string>
 </resources>

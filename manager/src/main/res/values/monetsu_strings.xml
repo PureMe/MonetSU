@@ -492,4 +492,6 @@
     <string name="ms_owner_remove_failed">Removal could not be verified. Check device management settings and retry if MonetSU is still active. Some policies may remain.</string>
     <string name="ms_owner_open_app_info">Open app info</string>
     <string name="ms_root_binder_blocked">The root environment blocks the service connection (SELinux Binder policy). Check your root manager and ROM compatibility; device security settings have not been changed.</string>
+    <string name="ms_accessibility_search">Search services, apps or packages</string>
+    <string name="ms_accessibility_search_empty">No matching accessibility services.</string>
 </resources>

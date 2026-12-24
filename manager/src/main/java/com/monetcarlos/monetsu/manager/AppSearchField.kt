@@ -1,5 +1,6 @@
 package com.monetcarlos.monetsu.manager
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -46,7 +47,11 @@ import com.monetcarlos.monetsu.manager.glass.regularGlassShadow
 
 /** The tools search style from Super Monet, shared across the app lists. */
 @Composable
-internal fun AppSearchField(query: String, onQueryChange: (String) -> Unit) {
+internal fun AppSearchField(
+    query: String,
+    @StringRes placeholder: Int = R.string.ms_search_apps,
+    onQueryChange: (String) -> Unit,
+) {
     val page = canvasColor()
     val backdrop = rememberCanvasBackdrop { drawRect(page) }
     val dark = isSystemInDarkTheme()
@@ -95,7 +100,7 @@ internal fun AppSearchField(query: String, onQueryChange: (String) -> Unit) {
                         Glyph("search", muted())
                     }
                     Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) Label(stringResource(R.string.ms_search_apps), 15, muted(), lines = 1)
+                        if (query.isEmpty()) Label(stringResource(placeholder), 15, muted(), lines = 1)
                         input()
                     }
                     if (query.isEmpty()) {
