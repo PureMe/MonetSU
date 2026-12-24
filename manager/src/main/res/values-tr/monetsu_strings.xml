@@ -555,4 +555,27 @@
     <string name="ms_access_watch_permission_needed">ADB ile verilmiş WRITE_SECURE_SETTINGS izni eksik. İzni verin veya Android erişilebilirlik ayarlarını kullanın.</string>
     <string name="ms_access_watch_policy_blocked">Android onayı veya cihaz ilkesi doğrulanamadı. İzin veriliyorsa erişilebilirlik ayarları düğmesini kullanın.</string>
     <string name="ms_access_watch_identity_changed">Seçilen hizmet değişti. Listeyi yenileyip tekrar seçin.</string>
+    <string name="ms_tcp_active_existing">Mevcut %1$d bağlantı noktası · Son doğrulama başarılı</string>
+    <string name="ms_tcp_active_owned">MonetSU %1$d bağlantı noktası · Son doğrulama başarılı</string>
+    <string name="ms_tcp_close">TCP bağlantı noktasını kapat</string>
+    <string name="ms_tcp_close_confirm">adbd USB moduna dönsün mü? Diğer hata ayıklama bağlantıları kesilebilir.</string>
+    <string name="ms_tcp_connecting">TCP %1$d bağlantı noktasına bağlanılıyor</string>
+    <string name="ms_tcp_existing">Bağımsız yapılandırılmış bir ADB dinleyicisi var. Değiştirmek yerine mevcut bağlantı noktasını kullanın.</string>
+    <string name="ms_tcp_existing_confirm">Bu bağlantı noktası MonetSU için kullanılsın mı? Dinleyici değiştirilmez veya kapatılmaz.</string>
+    <string name="ms_tcp_fixed_port">Sabit TCP bağlantı noktası</string>
+    <string name="ms_tcp_insecure">Güvenli Shell kimlik doğrulaması kullanılamıyor. TCP reddedildi.</string>
+    <string name="ms_tcp_invalid_port">1024 ile 65535 arasında bir bağlantı noktası girin</string>
+    <string name="ms_tcp_mode">ADB TCP modu</string>
+    <string name="ms_tcp_off">TCP seçilmedi</string>
+    <string name="ms_tcp_open">TCP bağlantı noktası aç</string>
+    <string name="ms_tcp_open_confirm">Bu açılış için TLS olmayan geleneksel ADB dinleyicisi açılsın mı? Yerel ağdan erişilebilir ve ADB bağlantıları kesilebilir. Yalnızca güvenilen ağda devam edin.</string>
+    <string name="ms_tcp_pair_required">Önce MonetSU eşleştirin, geliştirici seçeneklerini açın ve birincil Android kullanıcısını kullanın.</string>
+    <string name="ms_tcp_pending">%1$d bağlantı noktası · Doğrulanmadı, açık olabilir</string>
+    <string name="ms_tcp_port_busy">Bağlantı noktası kullanılamıyor veya dolu</string>
+    <string name="ms_tcp_random">Açarken rastgele port (kapatana veya yeniden başlatana kadar sabit)</string>
+    <string name="ms_tcp_unselect">Mevcut bağlantı noktasını kullanmayı bırak</string>
+    <string name="ms_tcp_unselect_confirm">Bu bağlantı noktası artık kullanılmasın mı? Harici dinleyici değişmez.</string>
+    <string name="ms_tcp_unverified">TCP durumu doğrulanamadı. Sistem hata ayıklama ayarlarını kontrol edin ve yenileyin; dinleyici açık olabilir.</string>
+    <string name="ms_tcp_use_existing">Mevcut TCP bağlantı noktasını kullan</string>
+    <string name="ms_tcp_warning">İsteğe bağlı TLS olmayan ADB. İstemci yalnızca bu telefona bağlanır ancak Android dinleyicisi ağdan erişilebilir olabilir. Mevcut anahtar izni gerekir. Seçim yeniden başlatmada sona erer; çevrimdışı başlatma kullanılabilir.</string>
 </resources>

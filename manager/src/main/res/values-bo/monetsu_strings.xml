@@ -555,4 +555,27 @@
     <string name="ms_access_watch_permission_needed">ADB བརྒྱུད་ནས་ WRITE_SECURE_SETTINGS དབང་ཆ་སྤྲད་མེད། དབང་ཆ་སྤྲོད་པའམ་ Android བདེ་སྤྱོད་སྒྲིག་འགོད་བཀོལ་རོགས།</string>
     <string name="ms_access_watch_policy_blocked">Android ཆོག་མཆན་ནམ་སྒྲིག་ཆས་སྲིད་ཇུས་ངོས་འཛིན་བྱ་མ་ཐུབ། ཆོག་མཆན་ཡོད་ན་བདེ་སྤྱོད་སྒྲིག་འགོད་མཐེབ་གནོན་བཀོལ་རོགས།</string>
     <string name="ms_access_watch_identity_changed">བདམས་པའི་ཞབས་ཞུ་འགྱུར་སོང་། ཐོ་གསར་བཅོས་བྱས་ནས་བསྐྱར་དུ་འདེམས་རོགས།</string>
+    <string name="ms_tcp_active_existing">ཡོད་པའི་མཐུད་ས %1$d · སྔོན་མའི་ཞིབ་བཤེར་ལེགས་གྲུབ</string>
+    <string name="ms_tcp_active_owned">MonetSU མཐུད་ས %1$d · སྔོན་མའི་ཞིབ་བཤེར་ལེགས་གྲུབ</string>
+    <string name="ms_tcp_close">TCP མཐུད་ས་སྒོ་རྒྱག</string>
+    <string name="ms_tcp_close_confirm">adbd བསྐྱར་དུ USB རྣམ་པར་བསྒྱུར་རམ། མཐུད་ལམ་གཞན་ཆད་སྲིད།</string>
+    <string name="ms_tcp_connecting">TCP མཐུད་ས %1$d བརྒྱུད་ནས་མཐུད་བཞིན་པ།</string>
+    <string name="ms_tcp_existing">ADB མཐུད་ས་གཞན་ནས་སྒྲིག་ཡོད། ད་ཡོད་མཐུད་ས་བཀོལ་རོགས།</string>
+    <string name="ms_tcp_existing_confirm">མཐུད་ས་འདི MonetSU ལ་བཀོལ་ལམ། མཐུད་ས་མི་བསྒྱུར་ལ་སྒོ་ཡང་མི་རྒྱག</string>
+    <string name="ms_tcp_fixed_port">གཏན་འཇགས TCP མཐུད་ས</string>
+    <string name="ms_tcp_insecure">བདེ་འཇགས Shell ངོས་འཛིན་མ་ཐུབ། TCP དང་ལེན་མ་བྱས།</string>
+    <string name="ms_tcp_invalid_port">1024 ནས 65535 བར་གྱི་མཐུད་ས་བཅུག་རོགས།</string>
+    <string name="ms_tcp_mode">ADB TCP རྣམ་པ</string>
+    <string name="ms_tcp_off">TCP བདམས་མེད།</string>
+    <string name="ms_tcp_open">TCP མཐུད་ས་སྒོ་ཕྱེ</string>
+    <string name="ms_tcp_open_confirm">ད་རེས་ཀྱི་འགོ་སློང་ལ TLS མེད་པའི ADB མཐུད་ས་སྒོ་ཕྱེའམ། ཉེ་འཁོར་དྲ་བས་མཐུད་སྲིད་ལ་མཐུད་ལམ་གཞན་ཆད་སྲིད། ཡིད་ཆེས་རུང་བའི་དྲ་བ་ཁོ་ནར་བཀོལ།</string>
+    <string name="ms_tcp_pair_required">སྔོན་དུ MonetSU མཐུད་སྒྲིག་དང་གསར་སྤེལ་གདམ་ག་སྒོ་ཕྱེ་ནས Android སྤྱོད་མཁན་གཙོ་བོ་བཀོལ།</string>
+    <string name="ms_tcp_pending">མཐུད་ས %1$d · ཞིབ་བཤེར་མ་བྱས། སྒོ་ཕྱེ་ཡོད་སྲིད།</string>
+    <string name="ms_tcp_port_busy">མཐུད་ས་བཀོལ་མི་ཐུབ་པའམ་གཞན་གྱིས་བཟུང་ཡོད།</string>
+    <string name="ms_tcp_random">སྒོ་ཕྱེ་སྐབས་སྐབས་བསྟུན་མཐུད་ས། སྒོ་རྒྱག་པའམ་བསྐྱར་སློང་བར་མི་འགྱུར།</string>
+    <string name="ms_tcp_unselect">ད་ཡོད་མཐུད་ས་བཀོལ་བ་མཚམས་འཇོག</string>
+    <string name="ms_tcp_unselect_confirm">མཐུད་ས་འདི་བཀོལ་བ་མཚམས་འཇོག་གམ། ཕྱི་རོལ་སྒྲིག་འགོད་མི་བསྒྱུར།</string>
+    <string name="ms_tcp_unverified">TCP གནས་སྟངས་ཞིབ་བཤེར་མ་ཐུབ། མ་ལག་ཚོད་ལྟའི་སྒྲིག་འགོད་བལྟས་ནས་གསར་བཅོས་བྱོས། མཐུད་ས་སྒོ་ཕྱེ་ཡོད་སྲིད།</string>
+    <string name="ms_tcp_use_existing">ད་ཡོད TCP མཐུད་ས་བཀོལ</string>
+    <string name="ms_tcp_warning">TLS མེད་པའི ADB གདམ་ག། རང་གི་ཁ་པར་ཁོ་ནར་མཐུད་ཀྱང Android མཐུད་ས་དྲ་བར་ཕྱེ་ཡོད་སྲིད། སྔར་གྱི་ལྡེ་མིག་དབང་ཆ་དགོས། བསྐྱར་སློང་རྗེས་གདམ་ག་མེད་པར་འགྱུར་ཞིང་དྲ་མེད་འགོ་སློང་བཀོལ་ཐུབ།</string>
 </resources>

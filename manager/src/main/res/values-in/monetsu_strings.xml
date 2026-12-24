@@ -555,4 +555,27 @@
     <string name="ms_access_watch_permission_needed">Izin WRITE_SECURE_SETTINGS melalui ADB belum diberikan. Berikan izin atau gunakan pengaturan aksesibilitas Android.</string>
     <string name="ms_access_watch_policy_blocked">Persetujuan Android atau kebijakan perangkat tidak dapat diverifikasi. Gunakan tombol pengaturan aksesibilitas untuk memberi izin jika diperbolehkan.</string>
     <string name="ms_access_watch_identity_changed">Layanan yang dipilih telah berubah. Segarkan daftar lalu pilih kembali.</string>
+    <string name="ms_tcp_active_existing">Port yang ada %1$d · Terakhir terverifikasi</string>
+    <string name="ms_tcp_active_owned">Port MonetSU %1$d · Terakhir terverifikasi</string>
+    <string name="ms_tcp_close">Tutup port TCP</string>
+    <string name="ms_tcp_close_confirm">Kembalikan adbd ke mode USB? Koneksi debug lain dapat terputus.</string>
+    <string name="ms_tcp_connecting">Menghubungkan melalui port TCP %1$d</string>
+    <string name="ms_tcp_existing">Listener ADB telah dikonfigurasi secara terpisah. Gunakan port yang ada tanpa mengubahnya.</string>
+    <string name="ms_tcp_existing_confirm">Gunakan port ini untuk MonetSU? Listener tidak diubah atau ditutup.</string>
+    <string name="ms_tcp_fixed_port">Port TCP tetap</string>
+    <string name="ms_tcp_insecure">Autentikasi Shell aman tidak tersedia. Mode TCP ditolak.</string>
+    <string name="ms_tcp_invalid_port">Masukkan port antara 1024 dan 65535</string>
+    <string name="ms_tcp_mode">Mode ADB TCP</string>
+    <string name="ms_tcp_off">TCP tidak dipilih</string>
+    <string name="ms_tcp_open">Buka port TCP</string>
+    <string name="ms_tcp_open_confirm">Buka listener ADB tradisional tanpa TLS untuk sesi boot ini? Jaringan lokal mungkin dapat mengaksesnya dan koneksi ADB dapat terputus. Lanjutkan hanya di jaringan tepercaya.</string>
+    <string name="ms_tcp_pair_required">Pasangkan MonetSU dahulu, aktifkan opsi pengembang dan gunakan pengguna utama Android.</string>
+    <string name="ms_tcp_pending">Port %1$d · Belum terverifikasi, mungkin masih terbuka</string>
+    <string name="ms_tcp_port_busy">Port tidak tersedia atau sudah digunakan</string>
+    <string name="ms_tcp_random">Port acak saat membuka (tetap hingga ditutup atau reboot)</string>
+    <string name="ms_tcp_unselect">Berhenti menggunakan port yang ada</string>
+    <string name="ms_tcp_unselect_confirm">Berhenti menggunakan port ini? Listener eksternal tidak akan diubah.</string>
+    <string name="ms_tcp_unverified">Status TCP tidak dapat diverifikasi. Periksa pengaturan debug sistem dan segarkan; listener mungkin masih terbuka.</string>
+    <string name="ms_tcp_use_existing">Gunakan port TCP yang ada</string>
+    <string name="ms_tcp_warning">ADB opsional tanpa TLS. Klien hanya terhubung ke ponsel ini tetapi listener Android mungkin dapat diakses jaringan. Otorisasi kunci yang ada diperlukan. Pilihan berakhir saat reboot; startup offline tetap tersedia.</string>
 </resources>

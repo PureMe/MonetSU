@@ -558,4 +558,27 @@
     <string name="ms_access_watch_permission_needed">Не предоставлено разрешение WRITE_SECURE_SETTINGS через ADB. Предоставьте его или используйте настройки специальных возможностей Android.</string>
     <string name="ms_access_watch_policy_blocked">Не удалось подтвердить разрешение Android или политику устройства. Используйте кнопку настроек специальных возможностей, если доступ разрешён.</string>
     <string name="ms_access_watch_identity_changed">Выбранная служба изменилась. Обновите список и выберите её снова.</string>
+    <string name="ms_tcp_active_existing">Существующий порт %1$d · Последняя проверка успешна</string>
+    <string name="ms_tcp_active_owned">Порт MonetSU %1$d · Последняя проверка успешна</string>
+    <string name="ms_tcp_close">Закрыть порт TCP</string>
+    <string name="ms_tcp_close_confirm">Вернуть adbd в режим USB? Другие подключения отладки могут прерваться.</string>
+    <string name="ms_tcp_connecting">Подключение через порт TCP %1$d</string>
+    <string name="ms_tcp_existing">Уже существует независимо настроенный слушатель ADB. Используйте существующий порт.</string>
+    <string name="ms_tcp_existing_confirm">Использовать этот порт для MonetSU? Слушатель не будет изменён или закрыт.</string>
+    <string name="ms_tcp_fixed_port">Фиксированный порт TCP</string>
+    <string name="ms_tcp_insecure">Защищённая аутентификация Shell недоступна. Режим TCP отклонён.</string>
+    <string name="ms_tcp_invalid_port">Введите порт от 1024 до 65535</string>
+    <string name="ms_tcp_mode">Режим ADB TCP</string>
+    <string name="ms_tcp_off">TCP не выбран</string>
+    <string name="ms_tcp_open">Открыть порт TCP</string>
+    <string name="ms_tcp_open_confirm">Открыть обычный слушатель ADB без TLS до перезагрузки? Он может быть доступен в локальной сети и прервать подключения ADB. Используйте доверенную сеть.</string>
+    <string name="ms_tcp_pair_required">Сначала выполните сопряжение MonetSU, включите параметры разработчика и используйте основного пользователя Android.</string>
+    <string name="ms_tcp_pending">Порт %1$d · Не проверен, возможно открыт</string>
+    <string name="ms_tcp_port_busy">Порт недоступен или занят</string>
+    <string name="ms_tcp_random">Случайный порт при открытии (до закрытия или перезагрузки)</string>
+    <string name="ms_tcp_unselect">Прекратить использование порта</string>
+    <string name="ms_tcp_unselect_confirm">Прекратить использование этого порта? Внешний слушатель останется без изменений.</string>
+    <string name="ms_tcp_unverified">Не удалось проверить TCP. Проверьте настройки отладки и обновите статус; порт может оставаться открытым.</string>
+    <string name="ms_tcp_use_existing">Использовать существующий порт TCP</string>
+    <string name="ms_tcp_warning">Необязательный ADB без TLS. Клиент подключается только к этому устройству, но слушатель Android может быть доступен в сети. Требуется существующая авторизация ключа. Выбор сбрасывается при перезагрузке; автономный запуск остаётся доступен.</string>
 </resources>

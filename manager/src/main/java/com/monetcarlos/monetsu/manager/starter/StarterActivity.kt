@@ -60,6 +60,7 @@ class StarterActivity : SubpageActivity() {
                 val method = when {
                     rootStart -> R.string.ms_root_start
                     offlineStart -> R.string.ms_offline_start
+                    TcpDebugging.selectedPort() != null -> R.string.ms_tcp_mode
                     else -> R.string.ms_wireless_start
                 }
                 val status = when {

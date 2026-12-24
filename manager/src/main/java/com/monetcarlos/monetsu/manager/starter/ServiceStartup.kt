@@ -95,6 +95,7 @@ internal enum class StartFailure(val retryable: Boolean, @param:StringRes val me
     STARTER_FAILED(true, R.string.ms_diag_starter_failed),
     SERVICE_TIMEOUT(true, R.string.ms_diag_service_timeout),
     OFFLINE_UNAVAILABLE(false, R.string.ms_offline_unavailable),
+    TCP_UNAVAILABLE(false, R.string.ms_tcp_unverified),
     UNKNOWN(true, R.string.ms_start_failed)
 }
 
@@ -108,6 +109,8 @@ internal object ServiceStartup {
     private const val SERVICE_READY_TIMEOUT_MS = 18_000L
     private val launchLock = Mutex()
     private val exitLine = Regex("monetsu_starter exit with (-?\\d+)")
+
+    suspend fun <T> withTcpChange(block: suspend () -> T): T = launchLock.withLock { block() }
 
     suspend fun pairedWirelessPort(): Int =
         findWirelessPort(StartSource.MANUAL, null, allowed = { true }, onWirelessEnabled = {})
@@ -153,6 +156,19 @@ internal object ServiceStartup {
                                 }
                             }
                             mode == StartMode.ROOT -> startRoot(output, allowed, replace)
+                            !prepareOnly && TcpDebugging.selectedPort() != null -> {
+                                val port = checkNotNull(TcpDebugging.selectedPort())
+                                ensureAllowed(allowed)
+                                output(application.getString(R.string.ms_tcp_connecting, port))
+                                TcpDebugging.connectSelected(port).use { client ->
+                                    ensureAllowed(allowed)
+                                    try {
+                                        sendWirelessCommand(client, output, false, replace)
+                                    } catch (_: SocketTimeoutException) {
+                                        // Wait for the binder without resending.
+                                    }
+                                }
+                            }
                             else -> startWirelessCommand(network, output, allowed, source, prepareOnly, replace) {
                                     enabledByMonetSU = true
                                 }
@@ -186,6 +202,7 @@ internal object ServiceStartup {
         } catch (error: Exception) {
             val failure = when (error) {
                 is StartException -> error
+                is TcpFailure -> StartException(StartFailure.TCP_UNAVAILABLE, error)
                 is AdbKeyException -> StartException(StartFailure.KEY_STORE, error)
                 is ConnectException -> StartException(StartFailure.CONNECTION, error)
                 is SSLProtocolException -> {

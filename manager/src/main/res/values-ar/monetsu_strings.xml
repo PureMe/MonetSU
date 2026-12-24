@@ -555,4 +555,27 @@
     <string name="ms_access_watch_permission_needed">إذن WRITE_SECURE_SETTINGS عبر ADB غير ممنوح. امنحه أو استخدم إعدادات إمكانية الوصول في Android.</string>
     <string name="ms_access_watch_policy_blocked">تعذر التحقق من موافقة Android أو سياسة الجهاز. استخدم زر إعدادات إمكانية الوصول لمنح الإذن إذا كان مسموحًا.</string>
     <string name="ms_access_watch_identity_changed">تغيرت الخدمة المحددة. حدّث القائمة واخترها مرة أخرى.</string>
+    <string name="ms_tcp_active_existing">المنفذ الحالي %1$d · نجح آخر تحقق</string>
+    <string name="ms_tcp_active_owned">منفذ MonetSU %1$d · نجح آخر تحقق</string>
+    <string name="ms_tcp_close">إغلاق منفذ TCP</string>
+    <string name="ms_tcp_close_confirm">إعادة adbd إلى وضع USB؟ قد تنقطع اتصالات التصحيح الأخرى.</string>
+    <string name="ms_tcp_connecting">جارٍ الاتصال عبر منفذ TCP %1$d</string>
+    <string name="ms_tcp_existing">يوجد مستمع ADB مُعد بشكل مستقل. استخدم المنفذ الحالي دون تغييره.</string>
+    <string name="ms_tcp_existing_confirm">استخدام هذا المنفذ لـ MonetSU؟ لن يتم تغيير المستمع أو إغلاقه.</string>
+    <string name="ms_tcp_fixed_port">منفذ TCP ثابت</string>
+    <string name="ms_tcp_insecure">مصادقة Shell الآمنة غير متوفرة. تم رفض وضع TCP.</string>
+    <string name="ms_tcp_invalid_port">أدخل منفذًا بين 1024 و65535</string>
+    <string name="ms_tcp_mode">وضع ADB TCP</string>
+    <string name="ms_tcp_off">لم يتم تحديد TCP</string>
+    <string name="ms_tcp_open">فتح منفذ TCP</string>
+    <string name="ms_tcp_open_confirm">فتح مستمع ADB تقليدي دون TLS حتى إعادة التشغيل؟ قد يمكن الوصول إليه عبر الشبكة المحلية وقد تنقطع اتصالات ADB. تابع فقط على شبكة موثوقة.</string>
+    <string name="ms_tcp_pair_required">اقرن MonetSU أولاً وفعّل خيارات المطور واستخدم مستخدم Android الرئيسي.</string>
+    <string name="ms_tcp_pending">المنفذ %1$d · لم يتم التحقق، قد يكون مفتوحًا</string>
+    <string name="ms_tcp_port_busy">المنفذ غير متاح أو مستخدم بالفعل</string>
+    <string name="ms_tcp_random">منفذ عشوائي عند الفتح (يبقى حتى الإغلاق أو إعادة التشغيل)</string>
+    <string name="ms_tcp_unselect">إيقاف استخدام المنفذ الحالي</string>
+    <string name="ms_tcp_unselect_confirm">إيقاف استخدام هذا المنفذ؟ سيبقى المستمع الخارجي دون تغيير.</string>
+    <string name="ms_tcp_unverified">تعذر التحقق من TCP. تحقق من إعدادات التصحيح وحدّث الحالة؛ قد يبقى المستمع مفتوحًا.</string>
+    <string name="ms_tcp_use_existing">استخدام منفذ TCP الحالي</string>
+    <string name="ms_tcp_warning">ADB اختياري دون TLS. يتصل العميل بهذا الهاتف فقط، لكن قد يكون مستمع Android متاحًا عبر الشبكة. يلزم تفويض المفتاح الحالي. ينتهي التحديد عند إعادة التشغيل، ويظل البدء دون اتصال متاحًا.</string>
 </resources>

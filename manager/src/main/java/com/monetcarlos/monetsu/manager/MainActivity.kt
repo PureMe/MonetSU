@@ -48,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -634,7 +635,9 @@ class MainActivity : LocalizedActivity() {
                     )
                     val action = if (running) R.string.ms_stop_service else R.string.ms_start_service
                     Switch(running, stringResource(action), optimistic = false) { enable ->
-                        if (enable && offlineStarter != null && OfflineAccess.canStart() &&
+                        if (enable && TcpDebugging.selectedPort() != null && StartMode.last() == StartMode.WIRELESS) {
+                            launchWirelessStarter(replaceRunning = false)
+                        } else if (enable && offlineStarter != null && OfflineAccess.canStart() &&
                             StartMode.last() == StartMode.WIRELESS) {
                             // A successful authorized ADB start prepared the local
                             // starter. Stop pauses recovery, not manual restarts.
@@ -872,9 +875,11 @@ class MainActivity : LocalizedActivity() {
     @Composable
     private fun WirelessStartup(serviceRunning: Boolean) {
         val offline by OfflineAccess.connection.collectAsState()
+        val tcpPort = TcpDebugging.selectedPort()
         val offlineReady = !serviceRunning && offline != null && OfflineAccess.canStart()
         Label(stringResource(R.string.ms_wireless_debugging), 19, weight = FontWeight.SemiBold)
-        if (!serviceRunning) Label(stringResource(if (offlineReady) R.string.ms_offline_hint else R.string.ms_wireless_hint), 15, muted())
+        if (tcpPort != null) Label(stringResource(R.string.ms_tcp_connecting, tcpPort), 15, muted())
+        else if (!serviceRunning) Label(stringResource(if (offlineReady) R.string.ms_offline_hint else R.string.ms_wireless_hint), 15, muted())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Action(stringResource(R.string.ms_pair), Modifier.weight(1f)) {
                 dismissSheet()
@@ -882,15 +887,19 @@ class MainActivity : LocalizedActivity() {
             }
             val action = if (serviceRunning) R.string.ms_restart else R.string.ms_start
             Action(stringResource(action), Modifier.weight(1f), true) {
-                if (!serviceRunning && OfflineAccess.canStart()) launchOfflineStarter()
+                if (!serviceRunning && tcpPort == null && OfflineAccess.canStart()) launchOfflineStarter()
                 else launchWirelessStarter(replaceRunning = serviceRunning)
             }
         }
         if (offlineReady) {
             // Keep the explicit network path available for users who want to
             // refresh the wireless connection rather than use the local helper.
-            Action(stringResource(R.string.ms_wireless_start), Modifier.fillMaxWidth()) {
-                launchWirelessStarter(replaceRunning = false)
+            if (tcpPort != null) {
+                Action(stringResource(R.string.ms_offline_start), Modifier.fillMaxWidth()) { launchOfflineStarter() }
+            } else {
+                Action(stringResource(R.string.ms_wireless_start), Modifier.fillMaxWidth()) {
+                    launchWirelessStarter(replaceRunning = false)
+                }
             }
         }
     }
@@ -1607,6 +1616,7 @@ class MainActivity : LocalizedActivity() {
                 Rule()
                 Line(stringResource(R.string.ms_developer_options),stringResource(R.string.ms_developer_hint)) { developerOptions() }
             }
+            TcpDebuggingPanel()
             Block {
                 PreferenceFlag(DebuggingPreferences.RESTORE_WIRELESS, false, R.string.ms_restore_wireless_debugging,
                     R.string.ms_restore_wireless_debugging_hint) {
@@ -1852,6 +1862,108 @@ class MainActivity : LocalizedActivity() {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null)))
         } catch (_: ActivityNotFoundException) {
             toast(getString(R.string.ms_app_icon_error))
+        }
+    }
+
+    @Composable
+    private fun TcpDebuggingPanel() {
+        var portText by remember { mutableStateOf(TcpDebugging.configuredPort().toString()) }
+        var random by remember { mutableStateOf(TcpDebugging.random()) }
+        var recorded by remember { mutableStateOf(TcpDebugging.recordedPort()) }
+        var selected by remember { mutableStateOf(TcpDebugging.selectedPort()) }
+        var owned by remember { mutableStateOf(TcpDebugging.owned()) }
+        var action by remember { mutableStateOf(0) }
+        var busy by remember { mutableStateOf(false) }
+        var result by remember { mutableStateOf<Int?>(null) }
+        fun refreshState() {
+            recorded = TcpDebugging.recordedPort()
+            selected = TcpDebugging.selectedPort()
+            owned = TcpDebugging.owned()
+        }
+        val validPort = portText.toIntOrNull()?.takeIf { it in 1024..65535 }
+        fun perform(which: Int) {
+            if (busy) return
+            val port = validPort ?: return
+            action = 0
+            busy = true
+            result = null
+            lifecycleScope.launch {
+                try {
+                    when (which) {
+                        1 -> {
+                            TcpDebugging.setConfiguration(port, random)
+                            TcpDebugging.activate(port, random)
+                        }
+                        2 -> {
+                            TcpDebugging.setConfiguration(port, random)
+                            TcpDebugging.useExisting(port)
+                        }
+                        3 -> TcpDebugging.deactivate()
+                        4 -> if (!TcpDebugging.verify()) result = R.string.ms_tcp_unverified
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: TcpFailure) {
+                    result = error.label
+                } catch (_: Exception) {
+                    result = R.string.ms_tcp_unverified
+                } finally {
+                    refreshState()
+                    busy = false
+                }
+            }
+        }
+        Block {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Label(stringResource(R.string.ms_tcp_mode), 18, weight = FontWeight.SemiBold)
+                Label(stringResource(R.string.ms_tcp_warning), 13, muted())
+                val current = recorded
+                Label(if (current == null) stringResource(R.string.ms_tcp_off)
+                    else if (selected == null) stringResource(R.string.ms_tcp_pending, current)
+                    else stringResource(if (owned) R.string.ms_tcp_active_owned else R.string.ms_tcp_active_existing, current), 15, accent())
+                if (busy) Label(stringResource(R.string.ms_waiting_service), 14, muted())
+                result?.let { Label(stringResource(it), 14, muted()) }
+                if (!busy && current == null) {
+                    Label(stringResource(R.string.ms_tcp_fixed_port), 15)
+                    BasicTextField(portText, { portText = it.filter(Char::isDigit).take(5) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = TextStyle(color = ink(), fontSize = 18.sp),
+                        modifier = Modifier.fillMaxWidth().background(paper(), RoundedCornerShape(12.dp)).padding(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Label(stringResource(R.string.ms_tcp_random), 15, modifier = Modifier.weight(1f))
+                        Switch(random, stringResource(R.string.ms_tcp_random)) { random = it }
+                    }
+                    if (validPort != null) {
+                        Action(stringResource(R.string.ms_tcp_open), Modifier.fillMaxWidth()) { action = 1 }
+                        Action(stringResource(R.string.ms_tcp_use_existing), Modifier.fillMaxWidth()) { action = 2 }
+                    } else Label(stringResource(R.string.ms_tcp_invalid_port), 13, muted())
+                } else if (!busy && current != null) {
+                    Action(stringResource(R.string.ms_refresh), Modifier.fillMaxWidth()) { perform(4) }
+                    Action(stringResource(if (owned) R.string.ms_tcp_close else R.string.ms_tcp_unselect), Modifier.fillMaxWidth(), danger = owned) { action = 3 }
+                }
+            }
+        }
+        if (action != 0) Dialog(onDismissRequest = { action = 0 }) {
+            val entrance = rememberDialogEntrance()
+            GlassDialogPanel(Modifier.dialogEntrance(entrance)) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Label(stringResource(when (action) {
+                        1 -> R.string.ms_tcp_open
+                        2 -> R.string.ms_tcp_use_existing
+                        else -> if (owned) R.string.ms_tcp_close else R.string.ms_tcp_unselect
+                    }), 20, weight = FontWeight.Bold)
+                    Label(stringResource(when (action) {
+                        1 -> R.string.ms_tcp_open_confirm
+                        2 -> R.string.ms_tcp_existing_confirm
+                        else -> if (owned) R.string.ms_tcp_close_confirm else R.string.ms_tcp_unselect_confirm
+                    }), 14, muted())
+                    Action(stringResource(R.string.ms_continue_start), Modifier.fillMaxWidth(), primary = true) {
+                        val which = action
+                        identity.run { perform(which) }
+                    }
+                    Action(stringResource(R.string.ms_close), Modifier.fillMaxWidth()) { action = 0 }
+                }
+            }
         }
     }
 

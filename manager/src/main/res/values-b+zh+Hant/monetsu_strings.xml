@@ -555,4 +555,27 @@
     <string name="ms_access_watch_permission_needed">缺少 ADB 授予的 WRITE_SECURE_SETTINGS 權限，請授權或使用系統無障礙設定</string>
     <string name="ms_access_watch_policy_blocked">無法確認 Android 授權或裝置政策允許，請使用無障礙設定按鈕依系統提示授權</string>
     <string name="ms_access_watch_identity_changed">所選服務已變更，請重新整理後再選擇</string>
+    <string name="ms_tcp_active_existing">現有連接埠 %1$d · 上次驗證通過</string>
+    <string name="ms_tcp_active_owned">MonetSU 連接埠 %1$d · 上次驗證通過</string>
+    <string name="ms_tcp_close">關閉 TCP 連接埠</string>
+    <string name="ms_tcp_close_confirm">是否將 adbd 恢復為 USB 模式？其他偵錯連線可能中斷</string>
+    <string name="ms_tcp_connecting">正在透過 TCP 連接埠 %1$d 連線</string>
+    <string name="ms_tcp_existing">存在其他方式設定的 ADB 監聽，請接入現有連接埠，不要修改它</string>
+    <string name="ms_tcp_existing_confirm">是否使用這個現有連接埠啟動 MonetSU？不會變更或關閉監聽</string>
+    <string name="ms_tcp_fixed_port">固定 TCP 連接埠</string>
+    <string name="ms_tcp_insecure">無法確認安全 Shell 驗證，已拒絕 TCP 模式</string>
+    <string name="ms_tcp_invalid_port">請輸入 1024 至 65535 的連接埠</string>
+    <string name="ms_tcp_mode">ADB TCP 模式</string>
+    <string name="ms_tcp_off">未選擇 TCP</string>
+    <string name="ms_tcp_open">開啟 TCP 連接埠</string>
+    <string name="ms_tcp_open_confirm">是否在本次開機開啟傳統非 TLS ADB 監聽？區域網路可能存取此連接埠，現有 ADB 連線也可能中斷，請僅在可信任網路使用</string>
+    <string name="ms_tcp_pair_required">請先配對 MonetSU、開啟開發人員選項，並使用 Android 主要使用者</string>
+    <string name="ms_tcp_pending">連接埠 %1$d · 未驗證，可能仍在監聽</string>
+    <string name="ms_tcp_port_busy">連接埠無法使用或已被占用</string>
+    <string name="ms_tcp_random">新建監聽時隨機產生連接埠（關閉或重新啟動前維持不變）</string>
+    <string name="ms_tcp_unselect">停止使用現有連接埠</string>
+    <string name="ms_tcp_unselect_confirm">是否停止使用此連接埠？外部設定的監聽不會被變更</string>
+    <string name="ms_tcp_unverified">無法驗證 TCP 狀態，請檢查系統偵錯設定並重新整理，不代表連接埠已關閉</string>
+    <string name="ms_tcp_use_existing">接入現有 TCP 連接埠</string>
+    <string name="ms_tcp_warning">選用的非 TLS ADB 模式。用戶端僅連線本機，但 Android 監聽可能對網路開放。需要已有金鑰授權。重新啟動後不再選擇此連接埠，原離線啟動仍可使用</string>
 </resources>

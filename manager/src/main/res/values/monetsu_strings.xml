@@ -556,4 +556,27 @@
     <string name="ms_access_watch_permission_needed">ADB authorization for WRITE_SECURE_SETTINGS is missing. Grant it or use Android accessibility settings.</string>
     <string name="ms_access_watch_policy_blocked">Android approval or policy cannot be verified. Use the accessibility settings button to grant access if permitted.</string>
     <string name="ms_access_watch_identity_changed">The selected service changed. Refresh and select it again.</string>
+    <string name="ms_tcp_active_existing">Existing port %1$d · Last verified</string>
+    <string name="ms_tcp_active_owned">MonetSU port %1$d · Last verified</string>
+    <string name="ms_tcp_close">Close TCP port</string>
+    <string name="ms_tcp_close_confirm">Return adbd to USB mode? Other debugging connections may disconnect.</string>
+    <string name="ms_tcp_connecting">Connecting using TCP port %1$d</string>
+    <string name="ms_tcp_existing">An independently configured ADB listener exists. Use the existing port instead of changing it.</string>
+    <string name="ms_tcp_existing_confirm">Use this existing port for MonetSU? This does not change or close the listener.</string>
+    <string name="ms_tcp_fixed_port">Fixed TCP port</string>
+    <string name="ms_tcp_insecure">Secure shell authentication is unavailable. TCP mode was refused.</string>
+    <string name="ms_tcp_invalid_port">Enter a port between 1024 and 65535</string>
+    <string name="ms_tcp_mode">ADB TCP mode</string>
+    <string name="ms_tcp_off">TCP not selected</string>
+    <string name="ms_tcp_open">Open TCP port</string>
+    <string name="ms_tcp_open_confirm">Open a traditional non-TLS ADB listener for this boot? It may be accessible over the local network and interrupt ADB connections. Only proceed on a trusted network.</string>
+    <string name="ms_tcp_pair_required">Pair MonetSU first, enable developer options and use the primary Android user.</string>
+    <string name="ms_tcp_pending">Port %1$d · Not verified; may still be open</string>
+    <string name="ms_tcp_port_busy">Port unavailable or already occupied</string>
+    <string name="ms_tcp_random">Random port when opening (kept until closed or reboot)</string>
+    <string name="ms_tcp_unselect">Stop using existing port</string>
+    <string name="ms_tcp_unselect_confirm">Stop using this port? The externally configured listener will remain unchanged.</string>
+    <string name="ms_tcp_unverified">TCP status could not be verified. Check system debugging settings and refresh; do not assume the listener is closed.</string>
+    <string name="ms_tcp_use_existing">Use existing TCP port</string>
+    <string name="ms_tcp_warning">Optional non-TLS ADB. The client connects only to this phone; Android may expose its listener to the network. Existing key authorization is required. Selection expires at reboot; local offline startup remains available.</string>
 </resources>
