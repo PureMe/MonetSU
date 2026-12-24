@@ -82,6 +82,12 @@ final class StudioUi {
                     canvas.drawArc(8.5f, 4, 15.5f, 12, 180, 180, false, paint);
                     canvas.drawLine(12, 14.4f, 12, 16.4f, paint);
                 }
+                case "unlock" -> {
+                    SmoothCorners.draw(canvas, 6.5f, 10.3f, 17.5f, 20, 2, paint);
+                    canvas.drawArc(8.5f, 3.5f, 15.5f, 11.5f, 180, 170, false, paint);
+                    canvas.drawLine(8.5f, 7.5f, 8.5f, 10.3f, paint);
+                    canvas.drawLine(12, 14.4f, 12, 16.4f, paint);
+                }
                 case "search" -> {
                     canvas.drawCircle(10.5f, 10.5f, 5.75f, paint);
                     canvas.drawLine(14.6f, 14.6f, 20f, 20f, paint);

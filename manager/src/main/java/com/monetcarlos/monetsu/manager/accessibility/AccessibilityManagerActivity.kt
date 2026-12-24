@@ -5,19 +5,27 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.database.ContentObserver
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.monetcarlos.monetsu.manager.*
 import com.monetcarlos.monetsu.manager.R
 
@@ -26,28 +34,90 @@ class AccessibilityManagerActivity : SubpageActivity() {
         val name: String,
         val appLabel: String,
         val component: ComponentName,
-        val enabled: Boolean,
+        val granted: Boolean,
+        val reportedActive: Boolean,
         val app: ApplicationInfo,
     )
     private var services by mutableStateOf<List<Service>>(emptyList())
-    private var pinned by mutableStateOf(emptySet<String>())
+    private var locked by mutableStateOf(emptySet<String>())
+    private var keepalive by mutableStateOf(false)
+    private var boot by mutableStateOf(false)
+    private var notificationAllowed by mutableStateOf(false)
+    private var pendingEnable by mutableStateOf<Service?>(null)
+    private var readableGrantState by mutableStateOf(false)
+    private val handler = Handler(Looper.getMainLooper())
+    private val manager by lazy { getSystemService(AccessibilityManager::class.java) }
+    private val observer = object : ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean) { refresh() }
+    }
+    private val stateListener by lazy {
+        AccessibilityManager.AccessibilityServicesStateChangeListener { refresh() }
+    }
+    private val poll = object : Runnable {
+        override fun run() {
+            refresh()
+            handler.postDelayed(this, 5_000)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pinned = MonetSUSettings.getPreferences().getStringSet("pinned_accessibility_services", emptySet()).orEmpty()
         showSubpage {
             var query by rememberSaveable { mutableStateOf("") }
-            val visible = remember(services, query, pinned) {
+            val visible = remember(services, query, locked) {
                 val term = query.trim()
                 services.filter { service ->
                     service.name.contains(term, ignoreCase = true) ||
                         service.appLabel.contains(term, ignoreCase = true) ||
                         service.component.flattenToString().contains(term, ignoreCase = true)
-                }.sortedByDescending { it.component.flattenToString() in pinned }
+                }.sortedByDescending { it.component.flattenToString() in locked }
             }
             Page(stringResource(R.string.ms_accessibility_manager), ::returnToParent) {
-                Label(stringResource(R.string.ms_accessibility_hint), 15, muted())
-                Label(stringResource(R.string.ms_accessibility_pin_hint), 15, muted())
+                Label(stringResource(R.string.ms_access_watch_hint), 15, muted())
+                Block {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Label(stringResource(R.string.ms_access_watch), 18, weight = FontWeight.SemiBold)
+                                Label(stringResource(if (AccessibilityWatchService.running.value)
+                                    R.string.ms_access_watch_active else R.string.ms_access_watch_inactive), 14, muted())
+                            }
+                            Switch(keepalive, stringResource(R.string.ms_access_watch), optimistic = false) { value ->
+                                val change = {
+                                    AccessibilityWatch.setEnabled(value)
+                                    keepalive = value
+                                    AccessibilityWatch.syncFromForeground(this@AccessibilityManagerActivity)
+                                    refresh()
+                                }
+                                if (value) identity.run(action = change) else change()
+                            }
+                        }
+                        Rule()
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Label(stringResource(R.string.ms_access_watch_boot), 17, weight = FontWeight.Medium)
+                                Label(stringResource(R.string.ms_access_watch_boot_hint), 13, muted())
+                            }
+                            Switch(boot, stringResource(R.string.ms_access_watch_boot), optimistic = false) { value ->
+                                val change = {
+                                    AccessibilityWatch.setOnBoot(value)
+                                    boot = value
+                                }
+                                if (value) identity.run(action = change) else change()
+                            }
+                        }
+                        val missing = services.count { it.component.flattenToString() in locked && !it.reportedActive }
+                        Label(stringResource(R.string.ms_access_watch_counts, locked.size, missing), 14, muted())
+                        if (!notificationAllowed) {
+                            Label(stringResource(R.string.ms_access_watch_notice_required), 13, muted())
+                            Action(stringResource(R.string.ms_notification_settings), Modifier.fillMaxWidth()) {
+                                runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
+                            }
+                        }
+                    }
+                }
+                Label(stringResource(R.string.ms_access_watch_switch_hint), 15, muted())
                 Action(stringResource(R.string.ms_accessibility_settings), Modifier.fillMaxWidth(), primary = true) {
                     openAccessibilitySettings()
                 }
@@ -58,23 +128,75 @@ class AccessibilityManagerActivity : SubpageActivity() {
                 if (visible.isNotEmpty()) Block {
                     visible.forEachIndexed { index, service ->
                         if (index > 0) Rule()
-                        val state = stringResource(if (service.enabled) R.string.ms_accessibility_enabled
-                            else R.string.ms_accessibility_disabled)
                         val key = service.component.flattenToString()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                Line(service.name, "$state · ${service.component.flattenToShortString()}",
-                                    leading = { AppRowIcon(service.app, accent()) }) {
+                        val selected = key in locked
+                        val state = stringResource(when {
+                            !readableGrantState -> R.string.ms_access_watch_unknown
+                            !service.granted -> R.string.ms_accessibility_disabled
+                            service.reportedActive -> R.string.ms_access_watch_reported
+                            else -> R.string.ms_access_watch_missing
+                        })
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppRowIcon(service.app, accent())
+                            Column(Modifier.weight(1f).clickable { openAccessibilitySettings(service.component) },
+                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Label(service.name, 16, weight = FontWeight.Medium)
+                                Label(state, 13, muted())
+                                Label(service.component.flattenToShortString(), 12, muted())
+                            }
+                            if (service.granted && readableGrantState) {
+                                val lockLabel = stringResource(if (selected) R.string.ms_access_watch_unlock else R.string.ms_access_watch_lock, service.name)
+                                Box(Modifier.size(44.dp).clickable(role = Role.Button) {
+                                    if (selected) {
+                                        if (!AccessibilityWatch.unlock(key))
+                                            Toast.makeText(this@AccessibilityManagerActivity, R.string.ms_permission_update_failed, Toast.LENGTH_SHORT).show()
+                                        afterSelection()
+                                    } else identity.run {
+                                        if (!AccessibilityWatch.lock(this@AccessibilityManagerActivity, key))
+                                            Toast.makeText(this@AccessibilityManagerActivity, R.string.ms_permission_update_failed, Toast.LENGTH_SHORT).show()
+                                        afterSelection()
+                                    }
+                                }.semantics { contentDescription = lockLabel }, contentAlignment = Alignment.Center) {
+                                    Glyph(if (selected) "lock" else "unlock", if (selected) accent() else muted(), 23)
+                                }
+                            }
+                            Switch(service.granted, service.name, optimistic = false) { value ->
+                                if (!value) {
+                                    AccessibilityWatch.unlock(key)
+                                    if (!readableGrantState || !AccessibilityWatch.changeGrant(this@AccessibilityManagerActivity, service.component, false)) {
+                                        openAccessibilitySettings(service.component)
+                                    }
+                                    afterSelection()
+                                } else if (readableGrantState && AccessibilityWatch.canToggleDirectly(this@AccessibilityManagerActivity, service.component, true)) {
+                                    pendingEnable = service
+                                } else {
+                                    // Native Settings owns restricted-setting and
+                                    // enhanced confirmation checks on newer Android.
                                     openAccessibilitySettings(service.component)
                                 }
                             }
-                            Box(Modifier.padding(end = 14.dp)) {
-                                Switch(key in pinned, stringResource(R.string.ms_accessibility_pin_service, service.name)) { enabled ->
-                                    pinned = if (enabled) pinned + key else pinned - key
-                                    MonetSUSettings.getPreferences().edit()
-                                        .putStringSet("pinned_accessibility_services", pinned).apply()
+                        }
+                    }
+                }
+            }
+            pendingEnable?.let { service ->
+                Dialog(onDismissRequest = { pendingEnable = null }) {
+                    val entrance = rememberDialogEntrance()
+                    GlassDialogPanel(Modifier.dialogEntrance(entrance)) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Label(service.name, 20, weight = FontWeight.Bold)
+                            Label(stringResource(R.string.ms_access_watch_enable_confirm), 14, muted())
+                            Action(stringResource(R.string.ms_continue_start), Modifier.fillMaxWidth(), primary = true) {
+                                identity.run {
+                                    pendingEnable = null
+                                    if (!AccessibilityWatch.changeGrant(this@AccessibilityManagerActivity, service.component, true))
+                                        openAccessibilitySettings(service.component)
+                                    refresh()
                                 }
                             }
+                            Action(stringResource(R.string.ms_close), Modifier.fillMaxWidth()) { pendingEnable = null }
                         }
                     }
                 }
@@ -84,15 +206,44 @@ class AccessibilityManagerActivity : SubpageActivity() {
 
     override fun onResume() {
         super.onResume()
-        val accessibility = getSystemService(AccessibilityManager::class.java)
-        val enabled = accessibility.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .mapTo(mutableSetOf()) { it.id }
-        services = accessibility.installedAccessibilityServiceList.orEmpty().mapNotNull { info ->
+        runCatching {
+            contentResolver.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, observer)
+            contentResolver.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ACCESSIBILITY_ENABLED), false, observer)
+        }
+        if (Build.VERSION.SDK_INT >= 33) manager.addAccessibilityServicesStateChangeListener(mainExecutor, stateListener)
+        refresh()
+        if (keepalive) AccessibilityWatch.syncFromForeground(this)
+        handler.postDelayed(poll, 5_000)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(poll)
+        runCatching { contentResolver.unregisterContentObserver(observer) }
+        if (Build.VERSION.SDK_INT >= 33) manager.removeAccessibilityServicesStateChangeListener(stateListener)
+        super.onPause()
+    }
+
+    private fun afterSelection() {
+        refresh()
+        if (keepalive) AccessibilityWatch.syncFromForeground(this)
+    }
+
+    private fun refresh() {
+        val grants = AccessibilityWatch.granted(this)
+        readableGrantState = grants != null
+        val reported = AccessibilityWatch.reported(this)
+        locked = AccessibilityWatch.verifiedLocks(this)
+        keepalive = AccessibilityWatch.enabled()
+        boot = AccessibilityWatch.onBoot()
+        notificationAllowed = AccessibilityWatch.canNotify(this)
+        services = manager.installedAccessibilityServiceList.orEmpty().mapNotNull { info ->
             val service = info.resolveInfo?.serviceInfo ?: return@mapNotNull null
+            val component = ComponentName(service.packageName, service.name)
+            val key = component.flattenToString()
             Service(info.resolveInfo.loadLabel(packageManager).toString(),
                 service.applicationInfo.loadLabel(packageManager).toString(),
-                ComponentName(service.packageName, service.name), info.id in enabled, service.applicationInfo)
-        }.sortedWith(compareByDescending<Service> { it.enabled }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+                component, grants?.contains(key) ?: (key in reported), key in reported, service.applicationInfo)
+        }.sortedWith(compareByDescending<Service> { it.granted }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 }
 

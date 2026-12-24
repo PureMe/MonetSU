@@ -526,4 +526,26 @@
     <string name="ms_root_diag_denied">Root 权限被拒绝或不可用；未运行启动器</string>
     <string name="ms_root_diag_authorized">Root Shell 已获授权</string>
     <string name="ms_root_diag_exit">Root 启动器退出代码：%1$d</string>
+    <string name="ms_adb_auto_activation">随 MonetSU 服务自动激活</string>
+    <string name="ms_adb_auto_activation_hint">仅为选中的应用在每次 MonetSU 服务启动后自动激活一次，包括开机启动和故障恢复。需要 Shell UID 2000 和受支持的应用版本。开启后在下次服务启动时生效；关闭不会停止已运行的应用。</string>
+    <string name="ms_adb_auto_activation_waiting">等待下次 MonetSU 服务启动</string>
+    <string name="ms_adb_auto_activation_last_result">上次自动激活结果：%1$s</string>
+    <string name="ms_adb_auto_activation_interrupted">激活已中断，状态未知</string>
+    <string name="ms_adb_auto_activation_old_service">请使用当前版本重新启动 MonetSU 服务以启用自动激活</string>
+    <string name="ms_access_watch">无障碍保活监控</string>
+    <string name="ms_access_watch_active">正在监控已授权的选中服务</string>
+    <string name="ms_access_watch_boot">开机后启动监控</string>
+    <string name="ms_access_watch_boot_hint">仅在开启保活监控时于解锁后恢复监控，仍受 Android 强行停止和权限限制。</string>
+    <string name="ms_access_watch_counts">监控锁定：%1$d · 未报告运行：%2$d</string>
+    <string name="ms_access_watch_enable_confirm">无障碍权限可能允许应用读取屏幕内容、执行操作。仅授权给你信任的应用，并可随时在 Android 设置中撤销授权。</string>
+    <string name="ms_access_watch_hint">锁定仅用于监控已经授权的服务。服务恢复由 Android 管理，无法防止系统或用户关闭权限。撤销授权、应用卸载或身份变化时会自动解除监控锁定；MonetSU 不会重新开启已经撤销的权限。</string>
+    <string name="ms_access_watch_inactive">监控未运行</string>
+    <string name="ms_access_watch_lock">监控 %1$s</string>
+    <string name="ms_access_watch_missing">已授权，系统未报告运行</string>
+    <string name="ms_access_watch_notice_required">请允许通知，以便监控和停止按钮保持可见。</string>
+    <string name="ms_access_watch_reported">系统报告正在运行</string>
+    <string name="ms_access_watch_stop">停止监控</string>
+    <string name="ms_access_watch_switch_hint">使用开关启用或关闭服务。第三方应用授权、较新的 Android 版本、受限制的系统或缺少必要权限时，将打开 Android 设置进行确认。点击已授权服务旁的锁图标即可监控。</string>
+    <string name="ms_access_watch_unknown">无法读取授权状态，请查看 Android 设置</string>
+    <string name="ms_access_watch_unlock">停止监控 %1$s</string>
 </resources>

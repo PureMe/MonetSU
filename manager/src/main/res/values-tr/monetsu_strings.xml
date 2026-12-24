@@ -526,4 +526,26 @@
     <string name="ms_root_diag_denied">Root izni reddedildi veya kullanılamıyor; başlatıcı çalıştırılmadı</string>
     <string name="ms_root_diag_authorized">Root kabuğu yetkilendirildi</string>
     <string name="ms_root_diag_exit">Root başlatıcısı çıkış kodu: %1$d</string>
+    <string name="ms_adb_auto_activation">MonetSU hizmeti başlatıldığında etkinleştir</string>
+    <string name="ms_adb_auto_activation_hint">Yalnızca seçili uygulamalar, önyükleme ve kurtarma dahil her yeni MonetSU hizmeti başlatıldığında bir kez otomatik olarak etkinleştirilir. Shell UID 2000 ve desteklenen bir uygulama sürümü gerekir. Ayar bir sonraki hizmet başlangıcında geçerli olur; devre dışı bırakmak çalışan uygulamayı durdurmaz.</string>
+    <string name="ms_adb_auto_activation_waiting">Bir sonraki MonetSU hizmet başlangıcı bekleniyor</string>
+    <string name="ms_adb_auto_activation_last_result">Son otomatik deneme: %1$s</string>
+    <string name="ms_adb_auto_activation_interrupted">Etkinleştirme kesildi; durum bilinmiyor</string>
+    <string name="ms_adb_auto_activation_old_service">Otomatik etkinleştirmeyi kullanmak için MonetSU hizmetini mevcut sürümle yeniden başlatın</string>
+    <string name="ms_access_watch">Erişilebilirlik hizmeti izleme</string>
+    <string name="ms_access_watch_active">İzin verilen seçili hizmetler izleniyor</string>
+    <string name="ms_access_watch_boot">Önyüklemeden sonra izlemeyi başlat</string>
+    <string name="ms_access_watch_boot_hint">İzleme yalnızca özellik açıkken kilit açıldıktan sonra sürdürülür. Android zorla durdurma ve izin kısıtlamaları geçerlidir.</string>
+    <string name="ms_access_watch_counts">İzleme kayıtları: %1$d · Etkin olduğu bildirilmeyen: %2$d</string>
+    <string name="ms_access_watch_enable_confirm">Erişilebilirlik izni ekran içeriğini okumaya ve işlem yapmaya olanak tanıyabilir. Yalnızca güvendiğiniz uygulamalara izin verin. Android ayarlarında izni istediğiniz zaman geri alabilirsiniz.</string>
+    <string name="ms_access_watch_hint">Kilit yalnızca önceden izin verilmiş bir hizmeti izleme için seçer. Hizmet kurtarmayı Android yönetir; iznin devre dışı bırakılması engellenemez. İzin geri alınırsa, uygulama kaldırılırsa veya kimliği değişirse izleme kilidi temizlenir. MonetSU geri alınmış bir izni yeniden etkinleştirmez.</string>
+    <string name="ms_access_watch_inactive">İzleme çalışmıyor</string>
+    <string name="ms_access_watch_lock">%1$s hizmetini izle</string>
+    <string name="ms_access_watch_missing">İzin verilmiş, etkin olduğu bildirilmiyor</string>
+    <string name="ms_access_watch_notice_required">İzleme ve durdurma denetimi görünür kalsın diye bildirimlere izin verin.</string>
+    <string name="ms_access_watch_reported">Android etkin olarak bildiriyor</string>
+    <string name="ms_access_watch_stop">İzlemeyi durdur</string>
+    <string name="ms_access_watch_switch_hint">Hizmeti açmak veya kapatmak için anahtarı kullanın. Üçüncü taraf uygulama izinleri, daha yeni ve kısıtlı Android sürümleri ya da gerekli izin eksikliği durumunda onay için Android ayarları açılır. İzin verilmiş hizmeti izlemek için yanındaki kilit simgesine dokunun.</string>
+    <string name="ms_access_watch_unknown">İzin durumu kullanılamıyor; Android ayarlarını kontrol edin</string>
+    <string name="ms_access_watch_unlock">%1$s hizmetini izlemeyi durdur</string>
 </resources>

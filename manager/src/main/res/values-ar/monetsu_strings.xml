@@ -526,4 +526,26 @@
     <string name="ms_root_diag_denied">تم رفض إذن Root أو أنه غير متاح؛ لم يتم تشغيل أداة البدء</string>
     <string name="ms_root_diag_authorized">تم السماح لـ Shell بصلاحيات Root</string>
     <string name="ms_root_diag_exit">رمز خروج أداة بدء Root: %1$d</string>
+    <string name="ms_adb_auto_activation">التفعيل عند بدء خدمة MonetSU</string>
+    <string name="ms_adb_auto_activation_hint">يتم تفعيل التطبيقات المحددة تلقائيًا مرة واحدة عند بدء كل خدمة MonetSU جديدة، بما في ذلك بدء التشغيل والاسترداد. يتطلب ذلك معرّف Shell UID 2000 وإصدارًا مدعومًا من التطبيق. يسري التمكين عند بدء الخدمة التالية؛ ولا يؤدي تعطيله إلى إيقاف تطبيق قيد التشغيل.</string>
+    <string name="ms_adb_auto_activation_waiting">في انتظار بدء خدمة MonetSU التالية</string>
+    <string name="ms_adb_auto_activation_last_result">آخر محاولة تلقائية: %1$s</string>
+    <string name="ms_adb_auto_activation_interrupted">انقطع التفعيل؛ الحالة غير معروفة</string>
+    <string name="ms_adb_auto_activation_old_service">أعد تشغيل خدمة MonetSU بالإصدار الحالي لتمكين التفعيل التلقائي</string>
+    <string name="ms_access_watch">مراقبة استمرارية خدمات تسهيل الاستخدام</string>
+    <string name="ms_access_watch_active">تتم مراقبة الخدمات المحددة والمصرّح بها</string>
+    <string name="ms_access_watch_boot">بدء المراقبة بعد الإقلاع</string>
+    <string name="ms_access_watch_boot_hint">تُستأنف المراقبة بعد فتح القفل فقط إذا كانت ميزة المراقبة مفعّلة. تظل قيود الإيقاف الإجباري والأذونات في Android سارية.</string>
+    <string name="ms_access_watch_counts">الخدمات المسجلة للمراقبة: %1$d · لم يُبلّغ عن نشاطها: %2$d</string>
+    <string name="ms_access_watch_enable_confirm">قد يسمح إذن تسهيل الاستخدام للتطبيق بقراءة محتوى الشاشة وتنفيذ إجراءات. اسمح بذلك للتطبيقات التي تثق بها فقط. يمكنك سحب الإذن في أي وقت من إعدادات Android.</string>
+    <string name="ms_access_watch_hint">يختار القفل خدمةً سبق منحها الإذن للمراقبة فقط. يدير Android استعادة الخدمات؛ ولا يمكن منع المستخدم أو النظام من تعطيل الإذن. يُزال قفل المراقبة عند سحب الإذن أو إزالة التطبيق أو تغير هويته. لن يعيد MonetSU تفعيل إذن تم سحبه.</string>
+    <string name="ms_access_watch_inactive">المراقبة غير قيد التشغيل</string>
+    <string name="ms_access_watch_lock">مراقبة %1$s</string>
+    <string name="ms_access_watch_missing">مصرّح بها، ولم يُبلّغ عن نشاطها</string>
+    <string name="ms_access_watch_notice_required">اسمح بالإشعارات كي تبقى المراقبة وزر إيقافها ظاهرين.</string>
+    <string name="ms_access_watch_reported">أبلغ Android عن نشاط الخدمة</string>
+    <string name="ms_access_watch_stop">إيقاف المراقبة</string>
+    <string name="ms_access_watch_switch_hint">استخدم المفتاح لتمكين الخدمات أو تعطيلها. عند منح الإذن لتطبيقات خارجية، أو على إصدارات Android الأحدث أو المقيَّدة، أو عند غياب الإذن المطلوب، تُفتح إعدادات Android للموافقة. انقر رمز القفل بجوار خدمة مصرّح بها لمراقبتها.</string>
+    <string name="ms_access_watch_unknown">حالة الإذن غير متاحة؛ تحقّق من إعدادات Android</string>
+    <string name="ms_access_watch_unlock">إيقاف مراقبة %1$s</string>
 </resources>

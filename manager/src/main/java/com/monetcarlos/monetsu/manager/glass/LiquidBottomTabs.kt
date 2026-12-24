@@ -78,8 +78,12 @@ fun LiquidBottomTabs(
     val darkGlass = isSystemInDarkTheme()
     val hdr = LocalGlassHdr.current
     val glassShadow = remember(darkGlass) { regularGlassShadow(darkGlass) }
+    val dockSurfaceBackdrop = rememberLayerBackdrop()
     val tabsBackdrop = rememberLayerBackdrop()
-    val refractedTabs = rememberCombinedBackdrop(backdrop, tabsBackdrop)
+    val dockRimBackdrop = rememberLayerBackdrop()
+    // Sample the finished dock, its optical rim, and accent artwork separately.
+    // The moving lens itself must not be part of the source.
+    val refractedTabs = rememberCombinedBackdrop(backdrop, dockSurfaceBackdrop, dockRimBackdrop, tabsBackdrop)
 
     BoxWithConstraints(
         modifier,
@@ -211,6 +215,7 @@ fun LiquidBottomTabs(
         ) {
             Box(
                 Modifier
+                    .then(if (showingLens && showSelection) Modifier.layerBackdrop(dockSurfaceBackdrop) else Modifier)
                     .graphicsLayer {
                         translationX = panelOffset
                     }
@@ -259,27 +264,37 @@ fun LiquidBottomTabs(
             }
 
             if (showingLens && showSelection) {
-                // The lens samples the enlarged accent-colored glyphs, not the visible tab row.
-                // This keeps the colored portion inside the moving lens as it crosses each icon.
+                // The optical shader samples the unscaled 56dp lens.
+                // Map the 64dp dock rim into its source texture as the lens lifts.
+                Box(
+                    Modifier.alpha(0f)
+                        .layerBackdrop(dockRimBackdrop)
+                        .graphicsLayer {
+                            scaleY = lerp(1f, 54f / 64f, dockPressProgress())
+                        }
+                        .regularGlassRim(darkGlass)
+                        .drawBehind {
+                            val edge = androidx.compose.ui.graphics.drawscope.Stroke(width = .65.dp.toPx())
+                            val inset = edge.width / 2f
+                            drawRoundRect(
+                                color = if (darkGlass) Color.White.copy(alpha = .26f)
+                                    else Color.Black.copy(alpha = .30f),
+                                topLeft = Offset(inset, inset),
+                                size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f - inset),
+                                style = edge
+                            )
+                        }
+                        .height(LiquidBottomTabsHeight)
+                        .fillMaxWidth()
+                )
+                // Only accent glyphs belong to this layer; an extra opaque dock here
+                // would obscure the sampled surface and its gray refracted rim.
                 CompositionLocalProvider(LocalLiquidBottomTabScale provides { lerp(1f, 1.2f, dockPressProgress()) }) {
                     Row(
                         Modifier.semantics { hideFromAccessibility() }
                             .alpha(0f)
                             .layerBackdrop(tabsBackdrop)
-                            .drawBackdrop(
-                                backdrop = backdrop,
-                                shape = { GlassCapsule },
-                                effects = {
-                                    vibrancy()
-                                    blur(8.dp.toPx())
-                                    regularGlassMaterial(darkGlass)
-                                },
-                                highlight = null,
-                                shadow = null,
-                                onDrawSurface = {
-                                    if (Build.VERSION.SDK_INT < 33) drawCapsuleSurface(regularGlassFallback(darkGlass))
-                                }
-                            )
                             .height(LiquidBottomTabsHeight).fillMaxWidth().padding(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) { content(readSelectionPosition, true) { 1f } }

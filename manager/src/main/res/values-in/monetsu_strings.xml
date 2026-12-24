@@ -526,4 +526,26 @@
     <string name="ms_root_diag_denied">Izin root ditolak atau tidak tersedia; peluncur tidak dijalankan</string>
     <string name="ms_root_diag_authorized">Shell root telah diotorisasi</string>
     <string name="ms_root_diag_exit">Kode keluar peluncur root: %1$d</string>
+    <string name="ms_adb_auto_activation">Aktifkan saat layanan MonetSU dimulai</string>
+    <string name="ms_adb_auto_activation_hint">Hanya aplikasi yang dipilih yang diaktifkan otomatis satu kali setiap layanan MonetSU baru dimulai, termasuk saat boot dan pemulihan. Memerlukan Shell UID 2000 dan versi aplikasi yang didukung. Pengaktifan berlaku pada startup layanan berikutnya; menonaktifkan opsi ini tidak menghentikan aplikasi yang sudah berjalan.</string>
+    <string name="ms_adb_auto_activation_waiting">Menunggu layanan MonetSU berikutnya dimulai</string>
+    <string name="ms_adb_auto_activation_last_result">Upaya otomatis terakhir: %1$s</string>
+    <string name="ms_adb_auto_activation_interrupted">Aktivasi terputus; status tidak diketahui</string>
+    <string name="ms_adb_auto_activation_old_service">Mulai ulang MonetSU dengan versi saat ini agar aktivasi otomatis dapat digunakan</string>
+    <string name="ms_access_watch">Pemantauan layanan aksesibilitas</string>
+    <string name="ms_access_watch_active">Memantau layanan terpilih yang sudah diberi izin</string>
+    <string name="ms_access_watch_boot">Mulai pemantauan setelah boot</string>
+    <string name="ms_access_watch_boot_hint">Pemantauan dilanjutkan setelah perangkat dibuka kuncinya hanya jika fitur ini diaktifkan. Pembatasan paksa berhenti dan izin Android tetap berlaku.</string>
+    <string name="ms_access_watch_counts">Layanan yang dipantau: %1$d · Tidak dilaporkan aktif: %2$d</string>
+    <string name="ms_access_watch_enable_confirm">Aksesibilitas dapat mengizinkan aplikasi membaca isi layar dan melakukan tindakan. Berikan izin hanya kepada aplikasi tepercaya. Izin dapat dicabut kapan saja di pengaturan Android.</string>
+    <string name="ms_access_watch_hint">Kunci hanya memilih layanan yang sudah diberi izin untuk dipantau. Android mengelola pemulihan layanan; izin tidak dapat dikunci agar tidak bisa dinonaktifkan. Kunci pemantauan dilepas jika izin dicabut, aplikasi dihapus, atau identitasnya berubah. MonetSU tidak mengaktifkan kembali izin yang telah dicabut.</string>
+    <string name="ms_access_watch_inactive">Pemantauan tidak berjalan</string>
+    <string name="ms_access_watch_lock">Pantau %1$s</string>
+    <string name="ms_access_watch_missing">Izin diberikan, tidak dilaporkan aktif</string>
+    <string name="ms_access_watch_notice_required">Izinkan notifikasi agar pemantauan dan kontrol berhenti tetap terlihat.</string>
+    <string name="ms_access_watch_reported">Android melaporkan layanan aktif</string>
+    <string name="ms_access_watch_stop">Hentikan pemantauan</string>
+    <string name="ms_access_watch_switch_hint">Gunakan sakelar untuk mengaktifkan atau menonaktifkan layanan. Pemberian izin kepada aplikasi pihak ketiga, versi Android yang lebih baru atau dibatasi, atau izin yang belum ada akan membuka pengaturan Android untuk konfirmasi. Ketuk ikon kunci di samping layanan yang telah diberi izin untuk memantaunya.</string>
+    <string name="ms_access_watch_unknown">Status izin tidak tersedia; periksa pengaturan Android</string>
+    <string name="ms_access_watch_unlock">Hentikan pemantauan %1$s</string>
 </resources>

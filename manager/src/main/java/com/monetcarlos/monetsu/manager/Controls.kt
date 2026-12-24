@@ -333,11 +333,12 @@ internal fun Line(
     detail: String = "",
     leading: (@Composable () -> Unit)? = null,
     value: String? = null,
-    click: () -> Unit
+    click: (() -> Unit)? = null
 ) {
     Row(
         Modifier.fillMaxWidth().clip(optionShape)
-            .clickable(onClick = click).padding(horizontal = 16.dp, vertical = 15.dp),
+            .then(if (click != null) Modifier.clickable(onClick = click) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -347,7 +348,8 @@ internal fun Line(
             if (detail.isNotBlank()) Label(detail,13,muted())
             if (!value.isNullOrBlank()) Label(value, 12, accent(), modifier = Modifier.padding(top = 3.dp))
         }
-        Glyph("chevron",colorResource(R.color.chevron),17)
+        if (click != null) Glyph("chevron",colorResource(R.color.chevron),17)
+        else Spacer(Modifier.size(17.dp))
     }
 }
 

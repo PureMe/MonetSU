@@ -527,4 +527,26 @@
     <string name="ms_root_diag_denied">Root permission denied or unavailable; starter was not executed</string>
     <string name="ms_root_diag_authorized">Root shell authorized</string>
     <string name="ms_root_diag_exit">Root starter exit: %1$d</string>
+    <string name="ms_adb_auto_activation">Activate on MonetSU service start</string>
+    <string name="ms_adb_auto_activation_hint">Only selected apps are automatically activated once per new MonetSU service, including boot startup and recovery. Requires Shell UID 2000 and a supported app version. Enable for the next service start; disabling does not stop an app already running.</string>
+    <string name="ms_adb_auto_activation_waiting">Waiting for the next MonetSU service start</string>
+    <string name="ms_adb_auto_activation_last_result">Last automatic attempt: %1$s</string>
+    <string name="ms_adb_auto_activation_interrupted">Activation interrupted; status unknown</string>
+    <string name="ms_adb_auto_activation_old_service">Restart MonetSU with the current version to enable automatic activation</string>
+    <string name="ms_access_watch">Accessibility keep-alive monitor</string>
+    <string name="ms_access_watch_active">Monitoring selected granted services</string>
+    <string name="ms_access_watch_boot">Start monitoring after boot</string>
+    <string name="ms_access_watch_boot_hint">Resume monitoring after unlock only when keep-alive is enabled. Android force-stop and permission restrictions still apply.</string>
+    <string name="ms_access_watch_counts">Monitoring registrations: %1$d · Not reported active: %2$d</string>
+    <string name="ms_access_watch_enable_confirm">Accessibility access may read screen content and perform actions. Only grant access to apps you trust. You can revoke it at any time in Android settings.</string>
+    <string name="ms_access_watch_hint">The lock selects an already granted service for monitoring. Android owns service recovery; permission cannot be locked against disablement. If access is revoked, or an app is removed or its identity changes, the monitoring lock is cleared. MonetSU never re-enables a revoked grant.</string>
+    <string name="ms_access_watch_inactive">Monitoring is not running</string>
+    <string name="ms_access_watch_lock">Monitor %1$s</string>
+    <string name="ms_access_watch_missing">Granted, not reported active</string>
+    <string name="ms_access_watch_notice_required">Allow notifications to keep monitoring and its stop control visible.</string>
+    <string name="ms_access_watch_reported">Android reports active</string>
+    <string name="ms_access_watch_stop">Stop monitoring</string>
+    <string name="ms_access_watch_switch_hint">Use the switch to turn services on or off. Third-party grants, newer Android versions, restricted systems or missing permission open Android settings for approval. Tap a granted service lock to monitor it.</string>
+    <string name="ms_access_watch_unknown">Grant state unavailable; check Android settings</string>
+    <string name="ms_access_watch_unlock">Stop monitoring %1$s</string>
 </resources>

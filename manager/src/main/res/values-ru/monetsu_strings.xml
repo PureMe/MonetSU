@@ -529,4 +529,26 @@
     <string name="ms_root_diag_denied">Разрешение root отклонено или недоступно; запуск не выполнялся</string>
     <string name="ms_root_diag_authorized">Оболочка root авторизована</string>
     <string name="ms_root_diag_exit">Код завершения запуска root: %1$d</string>
+    <string name="ms_adb_auto_activation">Активация при запуске службы MonetSU</string>
+    <string name="ms_adb_auto_activation_hint">Только выбранные приложения автоматически активируются один раз при каждом новом запуске службы MonetSU, в том числе при загрузке и восстановлении. Требуются Shell UID 2000 и поддерживаемая версия приложения. Настройка вступает в силу при следующем запуске службы; отключение не останавливает уже запущенное приложение.</string>
+    <string name="ms_adb_auto_activation_waiting">Ожидание следующего запуска службы MonetSU</string>
+    <string name="ms_adb_auto_activation_last_result">Последняя автоматическая попытка: %1$s</string>
+    <string name="ms_adb_auto_activation_interrupted">Активация прервана; состояние неизвестно</string>
+    <string name="ms_adb_auto_activation_old_service">Перезапустите службу MonetSU с текущей версией для автоматической активации</string>
+    <string name="ms_access_watch">Мониторинг работы служб специальных возможностей</string>
+    <string name="ms_access_watch_active">Мониторинг выбранных служб с предоставленным доступом</string>
+    <string name="ms_access_watch_boot">Начинать мониторинг после загрузки</string>
+    <string name="ms_access_watch_boot_hint">Мониторинг возобновляется после разблокировки только при включённой функции. Ограничения Android на принудительную остановку и разрешения сохраняются.</string>
+    <string name="ms_access_watch_counts">Выбрано для мониторинга: %1$d · Активность не подтверждена: %2$d</string>
+    <string name="ms_access_watch_enable_confirm">Доступ к специальным возможностям может позволять приложению читать содержимое экрана и выполнять действия. Предоставляйте доступ только доверенным приложениям. Его можно отозвать в любой момент в настройках Android.</string>
+    <string name="ms_access_watch_hint">Значок замка только выбирает службу с уже предоставленным доступом для мониторинга. Восстановлением служб управляет Android; запретить отключение доступа невозможно. При отзыве доступа, удалении приложения или изменении его идентичности мониторинг этой службы снимается. MonetSU не включает заново отозванный доступ.</string>
+    <string name="ms_access_watch_inactive">Мониторинг не запущен</string>
+    <string name="ms_access_watch_lock">Мониторинг %1$s</string>
+    <string name="ms_access_watch_missing">Доступ предоставлен, активность не подтверждена</string>
+    <string name="ms_access_watch_notice_required">Разрешите уведомления, чтобы состояние мониторинга и кнопка остановки были видны.</string>
+    <string name="ms_access_watch_reported">Android подтверждает активность</string>
+    <string name="ms_access_watch_stop">Остановить мониторинг</string>
+    <string name="ms_access_watch_switch_hint">Переключатель включает или отключает службу. Для предоставления доступа сторонним приложениям, на новых версиях Android или при ограничениях, а также без необходимого разрешения открываются настройки Android для подтверждения. Нажмите замок рядом со службой с предоставленным доступом для её мониторинга.</string>
+    <string name="ms_access_watch_unknown">Состояние доступа недоступно; проверьте настройки Android</string>
+    <string name="ms_access_watch_unlock">Остановить мониторинг %1$s</string>
 </resources>

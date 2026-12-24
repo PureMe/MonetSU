@@ -726,6 +726,42 @@ class MainActivity : LocalizedActivity() {
                 toast(getString(R.string.ms_adb_activation_unregistered))
             }
         }
+        if (UserHandle.getUserHandleForUid(Process.myUid()) == UserHandle.getUserHandleForUid(0)) {
+            Label(stringResource(R.string.ms_adb_auto_activation), 18, weight = FontWeight.SemiBold)
+            Label(stringResource(R.string.ms_adb_auto_activation_hint), 14, muted())
+            val enabledApps by IndependentAdbAutoStart.selected.collectAsState()
+            val statuses by IndependentAdbAutoStart.statuses.collectAsState()
+            Block {
+                IndependentAdbApp.values().forEachIndexed { index, app ->
+                    if (index > 0) Rule()
+                    val enabled = app in enabledApps
+                    val status = statuses[app] ?: IndependentAdbAutoStart.Status.WAITING
+                    val name = when (app) {
+                        IndependentAdbApp.SCENE -> "Scene"
+                        IndependentAdbApp.BREVENT -> "Brevent"
+                    }
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Label(name, 17, weight = FontWeight.Medium)
+                            Label(app.packageName, 13, muted())
+                            if (enabled) {
+                                val description = stringResource(status.label)
+                                Label(if (status == IndependentAdbAutoStart.Status.WAITING) description
+                                    else stringResource(R.string.ms_adb_auto_activation_last_result, description), 13, muted())
+                            } else Label(stringResource(R.string.ms_accessibility_disabled), 13, muted())
+                        }
+                        Switch(enabled, name, optimistic = false) { value ->
+                            val change: () -> Unit = {
+                                if (!IndependentAdbAutoStart.setEnabled(app, value))
+                                    toast(getString(R.string.ms_permission_update_failed))
+                            }
+                            if (value) identity.run(action = change) else change()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private suspend fun activateAdbApp(app: IndependentAdbApp, client: Client? = null) {
@@ -737,9 +773,11 @@ class MainActivity : LocalizedActivity() {
         activatingAdb = true
         try {
             val result = withContext(Dispatchers.IO) {
-                adbAppRequest(app, ServerConstants.BINDER_TRANSACTION_START_ADB_APP) {
-                    IndependentAdbApp.Result.valueOf(checkNotNull(it.readString()))
-                } ?: IndependentAdbApp.Result.FAILED
+                IndependentAdbAutoStart.runManualOperation {
+                    adbAppRequest(app, ServerConstants.BINDER_TRANSACTION_START_ADB_APP) {
+                        IndependentAdbApp.Result.valueOf(checkNotNull(it.readString()))
+                    } ?: IndependentAdbApp.Result.FAILED
+                }
             }
             when (result) {
                 IndependentAdbApp.Result.STARTED -> toast(getString(R.string.ms_adb_service_running))
@@ -780,12 +818,15 @@ class MainActivity : LocalizedActivity() {
 
     private fun stopAdbService(app: IndependentAdbApp) {
         if (activatingAdb || stoppingAdb) return
+        IndependentAdbAutoStart.skipForCurrentService(app)
         stoppingAdb = true
         val confirmation = detailPage
         lifecycleScope.launch {
             try {
                 val stopped = withContext(Dispatchers.IO) {
-                    adbAppRequest(app, ServerConstants.BINDER_TRANSACTION_STOP_ADB_APP, Parcel::readBoolean)
+                    IndependentAdbAutoStart.runManualOperation {
+                        adbAppRequest(app, ServerConstants.BINDER_TRANSACTION_STOP_ADB_APP, Parcel::readBoolean)
+                    }
                 }
                 if (stopped == true) {
                     if (detailPage === confirmation) dismissSheet()

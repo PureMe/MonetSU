@@ -42,7 +42,7 @@ import java.net.ConnectException
 import java.net.SocketTimeoutException
 import javax.net.ssl.SSLProtocolException
 
-internal data class StartupIdentity(val rootDropped: Boolean, val pid: Int?)
+internal data class StartupIdentity(val rootDropped: Boolean, val pid: Int?, val sessionId: String?)
 
 internal enum class StartMode(val preference: Int, val uid: Int) {
     ROOT(LaunchMethod.ROOT, 0),
@@ -57,8 +57,8 @@ internal enum class StartMode(val preference: Int, val uid: Int) {
             else entries.firstOrNull { it.uid == uid }
         }
 
-        fun readStartupIdentity(): StartupIdentity? {
-            val binder = MonetSU.getBinder() ?: return null
+        fun readStartupIdentity(binder: IBinder? = MonetSU.getBinder()): StartupIdentity? {
+            binder ?: return null
             val request = Parcel.obtain()
             val reply = Parcel.obtain()
             return try {
@@ -68,7 +68,8 @@ internal enum class StartMode(val preference: Int, val uid: Int) {
                 val rootDropped = reply.readBoolean()
                 // Older services return only the launch identity flag.
                 val pid = if (reply.dataAvail() >= Int.SIZE_BYTES) reply.readInt().takeIf { it > 0 } else null
-                StartupIdentity(rootDropped, pid)
+                val session = if (reply.dataAvail() > 0) reply.readString() else null
+                StartupIdentity(rootDropped, pid, session)
             } catch (_: Exception) {
                 null
             } finally {

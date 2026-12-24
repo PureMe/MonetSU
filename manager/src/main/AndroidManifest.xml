@@ -212,6 +212,13 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/monetsu_accessibility_service" />
         </service>
+        <service
+            android:name=".accessibility.AccessibilityWatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-selected accessibility service health monitoring without modifying grants" />
+        </service>
         <activity
             android:name=".accessibility.AccessibilityManagerActivity"
             android:theme="@style/MonetSUSecondaryPage"

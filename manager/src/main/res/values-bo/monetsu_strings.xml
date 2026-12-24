@@ -526,4 +526,26 @@
     <string name="ms_root_diag_denied">Root ཆོག་མཆན་སྤྲད་མེད་པའམ་ཐོབ་མི་ཐུབ། འགོ་འཛུགས་བཀའ་ཚིག་ལག་བསྟར་བྱས་མེད།</string>
     <string name="ms_root_diag_authorized">Root Shell ལ་ཆོག་མཆན་སྤྲད་ཟིན།</string>
     <string name="ms_root_diag_exit">Root འགོ་འཛུགས་བཀའ་ཚིག་གི་མཇུག་སྒྲིལ་ཨང་རྟགས། %1$d</string>
+    <string name="ms_adb_auto_activation">MonetSU ཞབས་ཞུ་འགོ་འཛུགས་སྐབས་རང་འགུལ་གྱིས་སྤྱོད་ཆོག་བཟོ།</string>
+    <string name="ms_adb_auto_activation_hint">འདེམས་སྒྲུག་བྱས་པའི་མཉེན་ཆས་ཁོ་ན་ MonetSU ཞབས་ཞུ་གསར་པ་འགོ་འཛུགས་རེར་རང་འགུལ་གྱིས་ཐེངས་གཅིག་སྤྱོད་ཆོག་བཟོ། ཡོ་ཆས་འགོ་འཛུགས་དང་སླར་གསོའི་སྐབས་ཀྱང་འདི་ལྟར་བྱེད། Shell UID 2000 དང་རྒྱབ་སྐྱོར་ཡོད་པའི་མཉེན་ཆས་པར་གཞི་དགོས། ཁ་ཕྱེ་ནས་ཐེངས་རྗེས་མའི་ཞབས་ཞུ་འགོ་འཛུགས་སྐབས་ནུས་པ་ཐོན། ཁ་བརྒྱབ་ཀྱང་འགྲོ་བཞིན་པའི་མཉེན་ཆས་མཚམས་མི་འཇོག</string>
+    <string name="ms_adb_auto_activation_waiting">MonetSU ཞབས་ཞུ་ཐེངས་རྗེས་མར་འགོ་འཛུགས་པར་སྒུག་བཞིན་པ།</string>
+    <string name="ms_adb_auto_activation_last_result">རང་འགུལ་ཚོད་ལྟ་མཐའ་མ། %1$s</string>
+    <string name="ms_adb_auto_activation_interrupted">སྤྱོད་ཆོག་བཟོ་བའི་བྱ་བ་ཆད་སོང་། གནས་སྟངས་མི་ཤེས།</string>
+    <string name="ms_adb_auto_activation_old_service">རང་འགུལ་གྱིས་སྤྱོད་ཆོག་བཟོ་ཆེད་ད་ལྟའི་པར་གཞིས་ MonetSU ཞབས་ཞུ་བསྐྱར་དུ་འགོ་འཛུགས།</string>
+    <string name="ms_access_watch">འཚམ་སྒྲིག་ཞབས་ཞུ་རྒྱུན་འཁྱོངས་ལྟ་རྟོག</string>
+    <string name="ms_access_watch_active">ཆོག་མཆན་ཐོབ་ཟིན་པའི་འདེམས་སྒྲུག་ཞབས་ཞུ་ལ་ལྟ་རྟོག་བྱེད་བཞིན་པ།</string>
+    <string name="ms_access_watch_boot">ཡོ་ཆས་འགོ་བཙུགས་རྗེས་ལྟ་རྟོག་འགོ་འཛུགས།</string>
+    <string name="ms_access_watch_boot_hint">ལྟ་རྟོག་ལྕོགས་ཅན་བཟོས་ཡོད་ན་ཁ་ཕྱེ་རྗེས་ཁོ་ན་ལྟ་རྟོག་སླར་གསོ་བྱེད། Android བཙན་གྱིས་མཚམས་འཇོག་པ་དང་ཆོག་མཆན་གྱི་ཚད་བཀག་སྔར་བཞིན་གནས།</string>
+    <string name="ms_access_watch_counts">ལྟ་རྟོག་ཐོ་འགོད། %1$d · འགྲོ་བཞིན་པའི་སྙན་ཞུ་མེད། %2$d</string>
+    <string name="ms_access_watch_enable_confirm">འཚམ་སྒྲིག་དབང་ཆས་བརྙན་ཡོལ་གྱི་ནང་དོན་ཀློག་པ་དང་བྱ་བ་ལག་བསྟར་བྱེད་ཆོག ཡིད་ཆེས་བྱེད་པའི་མཉེན་ཆས་ཁོ་ནར་ཆོག་མཆན་སྤྲོད། Android སྒྲིག་སྟངས་ནང་དུས་ནམ་ཡང་དབང་ཆ་ཕྱིར་བསྡུ་བྱེད་ཆོག</string>
+    <string name="ms_access_watch_hint">ཟྭ་རྟགས་ཀྱིས་ཆོག་མཆན་ཐོབ་ཟིན་པའི་ཞབས་ཞུ་ཁོ་ན་ལྟ་རྟོག་ཆེད་འདེམས། Android ཡིས་ཞབས་ཞུ་སླར་གསོ་དོ་དམ་བྱེད། ཆོག་མཆན་ཁ་བརྒྱབ་པ་འགོག་མི་ཐུབ། ཆོག་མཆན་ཕྱིར་བསྡུ་བྱས་པའམ་མཉེན་ཆས་སུབ་པའམ་ངོ་བོ་འགྱུར་ན་ལྟ་རྟོག་ཟྭ་རྟགས་གཙང་སེལ་བྱེད། MonetSU ཡིས་ཕྱིར་བསྡུ་བྱས་པའི་ཆོག་མཆན་ཡང་བསྐྱར་ཁ་ཕྱེ་མི་བྱེད།</string>
+    <string name="ms_access_watch_inactive">ལྟ་རྟོག་འགྲོ་བཞིན་མེད།</string>
+    <string name="ms_access_watch_lock">%1$s ལ་ལྟ་རྟོག་བྱོས།</string>
+    <string name="ms_access_watch_missing">ཆོག་མཆན་ཐོབ་ཡོད། འགྲོ་བཞིན་པའི་སྙན་ཞུ་མེད།</string>
+    <string name="ms_access_watch_notice_required">ལྟ་རྟོག་དང་མཚམས་འཇོག་གདམ་ཁ་མངོན་པར་བརྡ་ཐོའི་ཆོག་མཆན་སྤྲོད།</string>
+    <string name="ms_access_watch_reported">Android ཡིས་འགྲོ་བཞིན་པར་བརྡ་ལན་སྤྲད་ཡོད།</string>
+    <string name="ms_access_watch_stop">ལྟ་རྟོག་མཚམས་འཇོག</string>
+    <string name="ms_access_watch_switch_hint">གདམ་ཁས་ཞབས་ཞུ་ཁ་ཕྱེའམ་ཁ་བརྒྱབ། ཕྱོགས་གསུམ་པའི་མཉེན་ཆས་ལ་ཆོག་མཆན་སྤྲོད་སྐབས་སམ་ Android པར་གཞི་གསར་པ་དང་ཚད་བཀག་ཡོད་པ། ཡང་ན་དགོས་པའི་ཆོག་མཆན་མེད་ན་ Android སྒྲིག་སྟངས་ཁ་ཕྱེ་ནས་ངོས་ལེན་བྱེད། ཆོག་མཆན་ཐོབ་ཟིན་པའི་ཞབས་ཞུའི་འཁྲིས་ཀྱི་ཟྭ་རྟགས་མནན་ནས་ལྟ་རྟོག་བྱོས།</string>
+    <string name="ms_access_watch_unknown">ཆོག་མཆན་གནས་སྟངས་ཀློག་མི་ཐུབ། Android སྒྲིག་སྟངས་ཞིབ་བཤེར་བྱོས།</string>
+    <string name="ms_access_watch_unlock">%1$s ལ་ལྟ་རྟོག་མཚམས་འཇོག</string>
 </resources>

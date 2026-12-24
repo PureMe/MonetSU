@@ -94,6 +94,8 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
     private final int managerAppId;
     private final MainLooperWatchdog watchdog = new MainLooperWatchdog(mainHandler);
     private final AuthorizationDiagnostics authorizationDiagnostics = new AuthorizationDiagnostics();
+    // Stable only for this live server, unlike a PID that Android may reuse.
+    private final String startupSession = java.util.UUID.randomUUID().toString();
 
     public MonetSUService() {
         super();
@@ -538,6 +540,7 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
             reply.writeNoException();
             reply.writeBoolean(rootDropped);
             reply.writeInt(OsUtils.getPid());
+            reply.writeString(startupSession);
             return true;
         }
         if (code == ServerConstants.BINDER_TRANSACTION_RUNTIME_LOG ||

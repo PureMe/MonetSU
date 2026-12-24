@@ -57,6 +57,7 @@ internal object ServiceRecovery {
 
     fun initialize() {
         if (UserHandleCompat.myUserId() != 0) return
+        IndependentAdbAutoStart.initialize()
         MonetSU.addBinderReceivedListenerSticky(::connected)
         MonetSU.addBinderDeadListener(::disconnected)
         scope.launch { OfflineAccess.connection.collect { updateGuard() } }
@@ -161,12 +162,14 @@ internal object ServiceRecovery {
         mode = activeMode
         connectedAt = SystemClock.elapsedRealtime()
         MonetSUSettings.setLastLaunchMode(activeMode.preference)
+        IndependentAdbAutoStart.onConnected(binder)
         updateGuard()
     }
 
     private fun disconnected() {
         if (MonetSU.pingBinder() || current == null) return
         current = null
+        IndependentAdbAutoStart.onDisconnected()
         watchdogRegistered = null
         val previousMode = mode ?: return
         if (!automaticAllowed() || manualStarts != 0 || recovery?.isActive == true) return
