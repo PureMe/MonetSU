@@ -82,14 +82,21 @@ internal object AccessibilityWatch {
         context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
     /** Ask the already authorized ADB service to read the real OS policy. */
-    private fun systemTargetPolicy(uid: Int, packageName: String): Boolean? {
+    private fun systemTargetPolicy(context: Context, uid: Int, target: ComponentName): Boolean? {
         val binder = MonetSU.getBinder() ?: return null
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         return try {
             data.writeInterfaceToken(MonetSUApiConstants.BINDER_DESCRIPTOR)
             data.writeInt(uid)
-            data.writeString(packageName)
+            data.writeString(target.packageName)
+            // Android 17 checks the concrete AccessibilityServiceInfo rather
+            // than the package/uid pair. Older servers ignore trailing data.
+            val info = context.getSystemService(AccessibilityManager::class.java)
+                .installedAccessibilityServiceList.orEmpty().firstOrNull {
+                    component(it.id) == target.flattenToString()
+                }
+            data.writeTypedObject(info, 0)
             if (!binder.transact(ServerConstants.BINDER_TRANSACTION_ACCESSIBILITY_TARGET_POLICY, data, reply, 0)) null
             else {
                 reply.readException()
@@ -110,7 +117,7 @@ internal object AccessibilityWatch {
         runCatching {
             // The framework's own policy verdict covers trusted installers,
             // restricted settings and management policy on modern Android.
-            systemTargetPolicy(app.uid, target.packageName)?.let { return@runCatching it }
+            systemTargetPolicy(context, app.uid, target)?.let { return@runCatching it }
             val users = context.getSystemService(UserManager::class.java)
             val system = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
             // Built-in accessibility services are exempt from DPM's permitted

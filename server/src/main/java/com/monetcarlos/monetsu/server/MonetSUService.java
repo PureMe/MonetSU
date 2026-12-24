@@ -15,12 +15,15 @@ import static com.monetcarlos.monetsu.MonetSUApiConstants.REQUEST_PERMISSION_REP
 import static com.monetcarlos.monetsu.server.ServerConstants.MANAGER_APPLICATION_ID;
 import static com.monetcarlos.monetsu.server.ServerConstants.PERMISSION;
 
+import android.Manifest;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.Context;
 import android.content.IContentProvider;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
 import android.content.pm.UserInfo;
 import android.ddm.DdmHandleAppName;
 import android.os.Binder;
@@ -507,6 +510,8 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
             int uid = data.readInt();
             String packageName = data.readString();
             int userId = UserHandleCompat.getUserId(Binder.getCallingUid());
+            AccessibilityServiceInfo targetInfo = data.dataAvail() > 0
+                    ? data.readTypedObject(AccessibilityServiceInfo.CREATOR) : null;
             int policy = -1; // unavailable/unknown
             if (packageName != null && UserHandleCompat.getUserId(uid) == userId
                     && PackageManagerApis.getPackagesForUidNoThrow(uid).contains(packageName)) {
@@ -518,8 +523,34 @@ public class MonetSUService extends Service<MonetSUUserServiceManager, MonetSUCl
                     Class<?> iface = Class.forName("android.view.accessibility.IAccessibilityManager");
                     Class<?> stub = Class.forName("android.view.accessibility.IAccessibilityManager$Stub");
                     Object service = stub.getMethod("asInterface", android.os.IBinder.class).invoke(null, access);
-                    Object allowed = iface.getMethod("isAccessibilityTargetAllowed", String.class,
-                            int.class, int.class).invoke(service, packageName, uid, userId);
+                    Object allowed;
+                    try {
+                        // Android 13–16 package-based policy API.
+                        allowed = iface.getMethod("isAccessibilityTargetAllowed", String.class,
+                                int.class, int.class).invoke(service, packageName, uid, userId);
+                    } catch (NoSuchMethodException unavailable) {
+                        // Android 17 uses the concrete service. Verify the
+                        // component against the actual installed package before
+                        // passing it to the platform's read-only policy check.
+                        ServiceInfo supplied = targetInfo == null || targetInfo.getResolveInfo() == null
+                                ? null : targetInfo.getResolveInfo().serviceInfo;
+                        PackageInfo installed = PackageManagerApis.getPackageInfoNoThrow(packageName,
+                                PackageManager.GET_SERVICES, userId);
+                        boolean verified = supplied != null && supplied.applicationInfo != null
+                                && supplied.applicationInfo.uid == uid && packageName.equals(supplied.packageName)
+                                && Manifest.permission.BIND_ACCESSIBILITY_SERVICE.equals(supplied.permission)
+                                && installed != null && installed.applicationInfo != null
+                                && installed.applicationInfo.uid == uid && installed.services != null
+                                && java.util.Arrays.stream(installed.services).anyMatch(candidate ->
+                                        packageName.equals(candidate.packageName)
+                                        && Objects.equals(supplied.name, candidate.name)
+                                        && Manifest.permission.BIND_ACCESSIBILITY_SERVICE.equals(candidate.permission));
+                        allowed = verified
+                                ? iface.getMethod("isAccessibilityServiceTargetAllowed",
+                                        AccessibilityServiceInfo.class, int.class)
+                                        .invoke(service, targetInfo, userId)
+                                : null;
+                    }
                     if (allowed instanceof Boolean value) policy = value ? 1 : 0;
                 } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
                     LOGGER.w(error, "Accessibility target policy unavailable");

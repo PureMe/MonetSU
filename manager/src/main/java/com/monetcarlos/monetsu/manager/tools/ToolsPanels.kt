@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -144,7 +145,7 @@ internal class ToolsPanels(private val context: LocalizedActivity, private val s
             val running = moduleId == module.id && moduleProcess.active
             Block {
                 Row(
-                    Modifier.fillMaxWidth().clickable { selectedModule = module }.padding(14.dp),
+                    Modifier.fillMaxWidth().clip(cardShape).clickable { selectedModule = module }.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {

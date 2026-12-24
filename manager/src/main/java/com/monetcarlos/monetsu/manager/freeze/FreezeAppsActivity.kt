@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -189,7 +190,7 @@ class FreezeAppsActivity : SubpageActivity() {
                             val checked = app.pkg in selected
                             Block {
                                 Row(
-                                    Modifier.fillMaxWidth().toggleable(
+                                    Modifier.fillMaxWidth().clip(cardShape).toggleable(
                                         checked, enabled = app.selectable && !working, role = Role.Checkbox,
                                     ) { checkedNow ->
                                         selected = if (checkedNow) selected + app.pkg else selected - app.pkg

@@ -15,10 +15,12 @@ import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -143,16 +145,25 @@ class AccessibilityManagerActivity : SubpageActivity() {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AppRowIcon(service.app, accent())
-                            Column(Modifier.weight(1f).clickable { openAccessibilitySettings(service.component) },
-                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Label(service.name, 16, weight = FontWeight.Medium)
-                                Label(state, 13, muted())
-                                Label(service.component.flattenToShortString(), 12, muted())
+                            // Match the application authorization row: the
+                            // icon and labels share one rounded press target,
+                            // while the lock and switch remain independent.
+                            Row(
+                                Modifier.weight(1f).clip(optionShape)
+                                    .clickable { openAccessibilitySettings(service.component) },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AppRowIcon(service.app, accent())
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Label(service.name, 16, weight = FontWeight.Medium)
+                                    Label(state, 13, muted())
+                                    Label(service.component.flattenToShortString(), 12, muted())
+                                }
                             }
                             if (service.granted && readableGrantState) {
                                 val lockLabel = stringResource(if (selected) R.string.ms_access_watch_unlock else R.string.ms_access_watch_lock, service.name)
-                                Box(Modifier.size(44.dp).clickable(role = Role.Button) {
+                                Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) {
                                     if (selected) {
                                         if (!AccessibilityWatch.unlock(key))
                                             Toast.makeText(this@AccessibilityManagerActivity, R.string.ms_permission_update_failed, Toast.LENGTH_SHORT).show()
