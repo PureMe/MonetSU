@@ -70,6 +70,7 @@ import com.monetcarlos.monetsu.manager.automation.AutomationActivity
 import com.monetcarlos.monetsu.manager.tools.AppControlsActivity
 import com.monetcarlos.monetsu.manager.tools.BackupActivity
 import com.monetcarlos.monetsu.manager.tools.DeviceOwnerActivity
+import com.monetcarlos.monetsu.manager.tools.DebugPauseActivity
 import com.monetcarlos.monetsu.manager.authorization.CompatibilityPlugin
 import com.monetcarlos.monetsu.manager.dhizuku.DhizukuBridge
 import com.monetcarlos.monetsu.RuntimeLog
@@ -276,6 +277,8 @@ class MainActivity : LocalizedActivity() {
     private var selection by mutableStateOf<Set<Int>?>(null)
     private var updatingPermissions by mutableStateOf(false)
     private var refreshJob:Job? = null
+    private var initialResume = true
+    private var debugSettingsAllowed by mutableStateOf(false)
     private val connected = MonetSU.OnBinderReceivedListener {
         RuntimeLog.add("Service connected")
         reload()
@@ -461,7 +464,12 @@ class MainActivity : LocalizedActivity() {
         applyRecentsPreference()
         ServiceStatusNotification.syncFromForeground(this)
         requestDefaultNotificationPermissionOnce()
-        reload()
+        debugSettingsAllowed = DebuggingPreferences.hasPermission(this)
+        DebuggingPreferences.sync(this)
+        if (initialResume || MonetSUSettings.getPreferences().getBoolean(DebuggingPreferences.REFRESH_ON_RESUME, true)) {
+            reload()
+        }
+        initialResume = false
         checkForUpdate(manual = false)
     }
     // Defaults do not grant Android's notification permission. Ask once for
@@ -1522,7 +1530,47 @@ class MainActivity : LocalizedActivity() {
                     } else ServiceStatusNotification.syncFromForeground(this@MainActivity)
                 }
                 Rule()
+                PreferenceFlag(DebuggingPreferences.REFRESH_ON_RESUME, true, R.string.ms_refresh_on_resume,
+                    R.string.ms_refresh_on_resume_hint) {
+                    if (MonetSUSettings.getPreferences().getBoolean(DebuggingPreferences.REFRESH_ON_RESUME, true)) reload()
+                }
+                Rule()
                 Line(stringResource(R.string.ms_developer_options),stringResource(R.string.ms_developer_hint)) { developerOptions() }
+            }
+            Block {
+                PreferenceFlag(DebuggingPreferences.RESTORE_WIRELESS, false, R.string.ms_restore_wireless_debugging,
+                    R.string.ms_restore_wireless_debugging_hint) {
+                    DebuggingPreferences.sync(this@MainActivity)
+                    if (MonetSUSettings.getPreferences().getBoolean(DebuggingPreferences.RESTORE_WIRELESS, false) &&
+                        !DebuggingPreferences.hasPermission(this@MainActivity)) toast(getString(R.string.ms_debug_settings_permission_missing))
+                }
+                Rule()
+                PreferenceFlag(DebuggingPreferences.DISABLE_USB_AT_BOOT, false, R.string.ms_disable_usb_at_boot,
+                    R.string.ms_disable_usb_at_boot_hint) {
+                    if (MonetSUSettings.getPreferences().getBoolean(DebuggingPreferences.DISABLE_USB_AT_BOOT, false) &&
+                        !DebuggingPreferences.hasPermission(this@MainActivity)) toast(getString(R.string.ms_debug_settings_permission_missing))
+                }
+                if (!debugSettingsAllowed) {
+                    val grant = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Label(stringResource(R.string.ms_debug_settings_permission_missing), 13, muted())
+                        Label(grant, 13, accent())
+                        Action(stringResource(R.string.ms_copy_command), Modifier.fillMaxWidth()) {
+                            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("MonetSU", grant))
+                            toast(getString(R.string.ms_command_copied))
+                        }
+                    }
+                }
+                Rule()
+                Line(stringResource(R.string.ms_pause_usb_debugging), stringResource(R.string.ms_pause_usb_debugging_hint)) {
+                    startActivity(Intent(this@MainActivity, DebugPauseActivity::class.java)
+                        .putExtra(DebugPauseActivity.EXTRA_DEVELOPER_OPTIONS, false))
+                }
+                Rule()
+                Line(stringResource(R.string.ms_pause_developer_options), stringResource(R.string.ms_pause_developer_options_hint)) {
+                    startActivity(Intent(this@MainActivity, DebugPauseActivity::class.java)
+                        .putExtra(DebugPauseActivity.EXTRA_DEVELOPER_OPTIONS, true))
+                }
             }
             Block {
                 PreferenceFlag(MonetSUSettings.ROOT_DROP_TO_SHELL, false, R.string.ms_root_drop, R.string.ms_root_drop_hint)

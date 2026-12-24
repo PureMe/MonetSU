@@ -24,6 +24,7 @@ import com.monetcarlos.monetsu.manager.application
 import com.monetcarlos.monetsu.manager.diagnostics.StartupJournal
 import com.monetcarlos.monetsu.manager.diagnostics.StartupJournal.Event
 import com.monetcarlos.monetsu.manager.utils.UserHandleCompat
+import com.monetcarlos.monetsu.manager.tools.DebugPauseService
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -221,22 +222,22 @@ internal object ServiceStartup {
 
     private suspend fun startRoot(output: (String) -> Unit, allowed: () -> Boolean, replace: Boolean) {
         ensureAllowed(allowed)
-        output("Root: requesting a fresh shell")
+        output(application.getString(R.string.ms_root_diag_request))
         // The main libsu shell is cached, including a non-root fallback.
         // Retrying must ask the root manager again rather than reuse a denial.
         val shell = try {
             Shell.Builder.create().build()
         } catch (error: Exception) {
-            output("Root shell unavailable (${error.javaClass.simpleName})")
+            output(application.getString(R.string.ms_root_diag_unavailable, error.javaClass.simpleName))
             throw StartException(StartFailure.ROOT_DENIED, error)
         }
         try {
             if (!shell.isRoot) {
-                output("Root permission denied or unavailable; starter was not executed")
+                output(application.getString(R.string.ms_root_diag_denied))
                 throw StartException(StartFailure.ROOT_DENIED)
             }
             ensureAllowed(allowed)
-            output("Root shell authorized")
+            output(application.getString(R.string.ms_root_diag_authorized))
             val command = buildString {
                 append(Starter.internalCommand)
                 if (!replace) append(" --if-stopped")
@@ -251,7 +252,7 @@ internal object ServiceStartup {
             val result = shell.newJob().add(command).to(stdout, stderr).exec()
             stdout.forEach(output)
             stderr.forEach(output)
-            output("Root starter exit: ${result.code}")
+            output(application.getString(R.string.ms_root_diag_exit, result.code))
             if (!result.isSuccess) {
                 StartupJournal.record(Event.FAILED, "Root / exit=${result.code}")
                 throw StartException(when (result.code) {
@@ -287,7 +288,8 @@ internal object ServiceStartup {
             ensureAllowed(allowed)
             if (!replace && !prepareOnly && liveBinder() != null) return
             output(application.getString(R.string.ms_wireless_discovery))
-            val endpoint = findWirelessPort(source, network, allowed, onWirelessEnabled)
+            val endpoint = findWirelessPort(source, network, allowed, onWirelessEnabled,
+                allowManualRestore = source == StartSource.MANUAL)
             if (endpoint !in 1..65535) throw StartException(StartFailure.DISCOVERY_FAILED)
             output(application.getString(R.string.ms_connecting_port, endpoint))
             AdbClient("127.0.0.1", endpoint, key).use { client ->
@@ -337,16 +339,19 @@ internal object ServiceStartup {
     }
 
     private suspend fun findWirelessPort(
-        source: StartSource, network: Network?, allowed: () -> Boolean, onWirelessEnabled: () -> Unit
+        source: StartSource, network: Network?, allowed: () -> Boolean, onWirelessEnabled: () -> Unit,
+        allowManualRestore: Boolean = false,
     ): Int = withContext(Dispatchers.Main.immediate) {
             if (!PairingStatus.isPaired()) throw StartException(StartFailure.PAIR_REQUIRED)
             val resolver = application.contentResolver
             if (Settings.Global.getInt(resolver, WIFI_DEBUGGING, 0) != 1) {
-                // Only the opt-in boot flow may enable already-paired wireless debugging through
-                // the system setting and permission used by earlier MonetSU versions.
-                if (source != StartSource.BOOT || Build.VERSION.SDK_INT < 33 ||
-                    application.checkSelfPermission(WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED
-                ) throw StartException(StartFailure.DEBUGGING_OFF)
+                // Existing boot behavior is preserved; manual startup can restore
+                // only when the user has explicitly enabled the new preference.
+                val bootRestore = source == StartSource.BOOT && Build.VERSION.SDK_INT >= 33 &&
+                    application.checkSelfPermission(WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED &&
+                    !DebugPauseService.isPausingDeveloperOptions(application)
+                val manualRestore = allowManualRestore && DebuggingPreferences.canRestoreWireless(application)
+                if (!bootRestore && !manualRestore) throw StartException(StartFailure.DEBUGGING_OFF)
                 ensureAllowed(allowed)
                 val enabled = try {
                     Settings.Global.putInt(resolver, WIFI_DEBUGGING, 1)

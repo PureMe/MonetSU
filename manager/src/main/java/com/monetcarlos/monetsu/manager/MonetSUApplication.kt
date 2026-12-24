@@ -10,6 +10,8 @@ import com.monetcarlos.monetsu.manager.diagnostics.Diagnostics
 import com.monetcarlos.monetsu.manager.ktx.logd
 import com.monetcarlos.monetsu.manager.receiver.BootStartupJob
 import com.monetcarlos.monetsu.manager.starter.ServiceRecovery
+import com.monetcarlos.monetsu.manager.starter.DebuggingPreferences
+import com.monetcarlos.monetsu.manager.tools.DebugPauseService
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.core.util.BuildUtils.atLeast30
 import kotlin.system.exitProcess
@@ -40,9 +42,11 @@ class MonetSUApplication : Application() {
         application = this
         CrashJournal.install(this)
         MonetSUSettings.initialize(this)
+        DebugPauseService.restorePending(this)
         BootStartupJob.restoreBootReceiver(this)
         Diagnostics.initialize()
         ServiceRecovery.initialize()
+        DebuggingPreferences.sync(this)
         MonetSUSettings.applyNightMode(this)
     }
 
