@@ -609,6 +609,7 @@ class MainActivity : LocalizedActivity() {
 
     @Composable private fun Home() {
         val activeService = service
+        val offlineStarter by OfflineAccess.connection.collectAsState()
         val accessibility by MonetSUAccessibilityService.connection.collectAsState()
         val accessibilityConnected = accessibility != null
         var accessibilityRunning by remember { mutableStateOf(accessibilityConnected) }
@@ -633,12 +634,19 @@ class MainActivity : LocalizedActivity() {
                     )
                     val action = if (running) R.string.ms_stop_service else R.string.ms_start_service
                     Switch(running, stringResource(action), optimistic = false) { enable ->
-                        val sheet = when {
-                            enable -> Sheet.STARTUP_OPTIONS
-                            activeService != null -> Sheet.STOP
-                            else -> Sheet.STOP_ACCESSIBILITY
+                        if (enable && offlineStarter != null && OfflineAccess.canStart() &&
+                            StartMode.last() == StartMode.WIRELESS) {
+                            // A successful authorized ADB start prepared the local
+                            // starter. Stop pauses recovery, not manual restarts.
+                            launchOfflineStarter()
+                        } else {
+                            val sheet = when {
+                                enable -> Sheet.STARTUP_OPTIONS
+                                activeService != null -> Sheet.STOP
+                                else -> Sheet.STOP_ACCESSIBILITY
+                            }
+                            openSheet(sheet)
                         }
-                        openSheet(sheet)
                     }
                 }
                 ServiceDetails(activeService, accessibilityRunning)
@@ -864,8 +872,9 @@ class MainActivity : LocalizedActivity() {
     @Composable
     private fun WirelessStartup(serviceRunning: Boolean) {
         val offline by OfflineAccess.connection.collectAsState()
+        val offlineReady = !serviceRunning && offline != null && OfflineAccess.canStart()
         Label(stringResource(R.string.ms_wireless_debugging), 19, weight = FontWeight.SemiBold)
-        if (!serviceRunning) Label(stringResource(R.string.ms_wireless_hint), 15, muted())
+        if (!serviceRunning) Label(stringResource(if (offlineReady) R.string.ms_offline_hint else R.string.ms_wireless_hint), 15, muted())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Action(stringResource(R.string.ms_pair), Modifier.weight(1f)) {
                 dismissSheet()
@@ -873,17 +882,15 @@ class MainActivity : LocalizedActivity() {
             }
             val action = if (serviceRunning) R.string.ms_restart else R.string.ms_start
             Action(stringResource(action), Modifier.weight(1f), true) {
-                launchWirelessStarter(replaceRunning = serviceRunning)
+                if (!serviceRunning && OfflineAccess.canStart()) launchOfflineStarter()
+                else launchWirelessStarter(replaceRunning = serviceRunning)
             }
         }
-        if (!serviceRunning && offline != null) {
-            Action(stringResource(R.string.ms_offline_start), Modifier.fillMaxWidth()) {
-                identity.run {
-                    dismissSheet()
-                    startActivity(Intent(this@MainActivity, StarterActivity::class.java)
-                        .putExtra(StarterActivity.EXTRA_IS_ROOT, false)
-                        .putExtra(StarterActivity.EXTRA_OFFLINE, true))
-                }
+        if (offlineReady) {
+            // Keep the explicit network path available for users who want to
+            // refresh the wireless connection rather than use the local helper.
+            Action(stringResource(R.string.ms_wireless_start), Modifier.fillMaxWidth()) {
+                launchWirelessStarter(replaceRunning = false)
             }
         }
     }
@@ -1846,6 +1853,13 @@ class MainActivity : LocalizedActivity() {
         } catch (_: ActivityNotFoundException) {
             toast(getString(R.string.ms_app_icon_error))
         }
+    }
+
+    private fun launchOfflineStarter() = identity.run {
+        dismissSheet()
+        startActivity(Intent(this, StarterActivity::class.java)
+            .putExtra(StarterActivity.EXTRA_IS_ROOT, false)
+            .putExtra(StarterActivity.EXTRA_OFFLINE, true))
     }
 
     private fun launchWirelessStarter(replaceRunning: Boolean) = identity.run {

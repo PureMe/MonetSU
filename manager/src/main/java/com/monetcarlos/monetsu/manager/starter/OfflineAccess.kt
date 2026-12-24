@@ -37,7 +37,10 @@ internal object OfflineAccess {
         return true
     }
 
-    fun start(): Boolean = isEnabled() && starter.value?.startMonetSU() == true
+    /** A prepared, still-live starter is scoped to this boot and signed manager. */
+    fun canStart(): Boolean = isEnabled() && starter.value?.asBinder()?.isBinderAlive == true
+
+    fun start(): Boolean = canStart() && starter.value?.startMonetSU() == true
 
     fun watchService(service: IBinder?): Boolean {
         val current = starter.value ?: return false
